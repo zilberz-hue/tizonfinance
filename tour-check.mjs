@@ -1,8 +1,11 @@
 // Runs before every build. Stops it when the guided tours fell behind the app:
 // a step that points at an element no longer on any screen, a step newer than
 // the version, a version without a "what's new" entry, or a tab with no tour.
-import { readFileSync } from 'node:fs';
-const src = readFileSync(new URL('./App.jsx', import.meta.url), 'utf8');
+import { readFileSync, readdirSync } from 'node:fs';
+/* The app is in several files: the entry, core.jsx, lazy.jsx and screens/. */
+const here = new URL('./', import.meta.url);
+const files = ['App.jsx', 'core.jsx', 'lazy.jsx', ...readdirSync(new URL('./screens/', here)).filter(f => f.endsWith('.jsx')).map(f => 'screens/' + f)];
+const src = files.map(f => { try { return readFileSync(new URL('./' + f, here), 'utf8'); } catch { return ''; } }).join('\n');
 const errors = [], warns = [];
 const version = src.match(/const VERSION = '([\d.]+)'/)?.[1];
 const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };

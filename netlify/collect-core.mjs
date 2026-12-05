@@ -1,7 +1,7 @@
 /* ============================================================================
    Tizon Finance · collection: who owes what and since when (aging), payment
    reminders, and standing orders (a monthly payment link).
-   The same rules run in the app (App.jsx keeps a copy of agingOf) and on the
+   The same rules run in the app (the app imports agingOf from here) and on the
    server, every hour (netlify/functions/books-collect.mjs). Everything
    outside (the database, the mail, payment pages) comes in as deps, so the
    rules can be tested without a server.
@@ -46,7 +46,7 @@ export function groupCustomers(docs) {
   return (c) => { const ids = idsOf(c); return ids.length ? keyOf[ids[0]] || ids[0] : ''; };
 }
 
-/* The customer's moves, as in the ledger (App.jsx customerMoves): what they
+/* The customer's moves, as in the ledger (the app's customerMoves): what they
    were charged (debit) and what they paid or were credited (credit). */
 function movesOf(d, exempt) {
   const wh = Number(d.withholding) || 0, out = [];
