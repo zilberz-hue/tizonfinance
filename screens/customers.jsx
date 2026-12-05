@@ -675,6 +675,7 @@ export function ICountLive({ book, data, cols, flash, onDone, onLog, server }) {
   const [busy, setBusy] = useState('');
   const [res, setRes] = useState(null);
   const [auto, setAuto] = useState(!!book.icountAuto);
+  const [night, setNight] = useState(book.icountNightly !== false);
   const [err, setErr] = useState('');
   const load = () => fnCall({ action: 'icount-status', book: book.id }).then(setSt).catch(() => setSt({ linked: false }));
   useEffect(() => { if (cloud && server) load(); }, [book.id, !!server]);
@@ -715,6 +716,11 @@ export function ICountLive({ book, data, cols, flash, onDone, onLog, server }) {
     setAuto(v);
     try { await DB.patch('books', book.id, { icountAuto: v }); flash(v ? 'מסמכים חדשים מ-iCount ייכנסו לבד, פעם ביום' : 'הסנכרון האוטומטי כובה'); } catch { flash('השמירה נכשלה'); }
   };
+  const setNightly = async (v) => {
+    setNight(v);
+    try { await DB.patch('books', book.id, { icountNightly: v }); flash(v ? 'כל ערב ב-23:00 המסמכים החדשים מ-iCount ייכנסו לבד, גם כשהתוכנה סגורה' : 'המשיכה הלילית כובתה'); } catch { flash('השמירה נכשלה'); }
+  };
+  const nt = book.icountNight;
   return (
     <div data-tour="imp-icount-live" className="mg-card" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>חיבור ישיר ל-iCount {st?.linked && <span className="mg-chip ok">מחובר</span>}</h3>
@@ -737,6 +743,9 @@ export function ICountLive({ book, data, cols, flash, onDone, onLog, server }) {
         </div>
         <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14, marginTop: 10 }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={auto} onChange={e => setAutoSync(e.target.checked)} />מסמכים חדשים נכנסים לבד, פעם ביום (כשפותחים את העסק)</label>
+        <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14, marginTop: 6 }}>
+          <input type="checkbox" className="ic-night" style={{ width: 'auto' }} checked={night} onChange={e => setNightly(e.target.checked)} />🌙 משיכה אוטומטית כל ערב ב-23:00 (בשרת, גם כשהתוכנה סגורה)</label>
+        {night && nt?.at && <div className="mg-hint" style={{ fontSize: 13, marginTop: 4 }}>{nt.err ? `המשיכה הלילית האחרונה (${new Date(nt.at).toLocaleString('he-IL')}) נכשלה: ${nt.err}` : `משיכה לילית אחרונה: ${new Date(nt.at).toLocaleString('he-IL')} · ${nt.n ? `נכנסו ${nt.n} מסמכים חדשים` : 'לא היו מסמכים חדשים'}`}</div>}
         {err && <div className="mg-note bad" style={{ marginTop: 10 }}>{err}</div>}
         {res && <div style={{ marginTop: 12 }}>
           <div className="mg-note">

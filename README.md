@@ -151,3 +151,9 @@ Site configuration ← Environment variables ← Add a variable. אחרי ההו
 - `lazy.jsx` — מסכים שנטענים רק כשנכנסים אליהם.
 - בקבצי המסכים יש רק פונקציות (`function`). קבוע או משתנה חדש נכנס ל-`core.jsx`, ופונקציה שמשנה משתנה `let` משותף נשארת ב-`core.jsx`.
 - `vite.config.js` שם את Firebase ו-React בקבצים נפרדים, שנשמרים בדפדפן בין עדכונים.
+
+## משיכה לילית מ-iCount (מגרסה 1.49.0)
+
+- `netlify/functions/books-icount-nightly.mjs` רץ ב-20:02 וב-21:02 UTC, ופועל רק כשהשעה בישראל 23 (שעון חורף וקיץ). רשומה ב-`collectRuns` לכל יום ועסק מבטיחה ריצה אחת.
+- הקוד המשותף לאפליקציה ולשרת: `netlify/icount-core.mjs` (`importedDocCore`, אריזת ההיסטוריה). המסמכים החדשים נכתבים כנתח חדש ב-`books/{id}/archive`; שום נתח קיים לא נכתב מחדש.
+- כיבוי לעסק: `icountNightly: false` (תיבת סימון בהגדרות iCount). תוצאת הריצה האחרונה: `book.icountNight`.

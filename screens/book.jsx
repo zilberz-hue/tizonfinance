@@ -248,7 +248,7 @@ export function BookSettings({ book, data, cols, flash, server, user, payOk, rol
       </SetRow>
 
       <SetRow icon="🔗" title="iCount" ok={icount ? !!icount.linked : null} open={open === 'icount'} onOpen={() => tog('icount')}
-              status={icount?.linked ? `מחובר${book.icountAuto ? ' · סנכרון יומי אוטומטי' : ''}${book.icountSyncAt ? ` · עודכן ${new Date(book.icountSyncAt).toLocaleDateString('he-IL')}` : ''}` : 'משיכת מסמכים מ-iCount בלי קבצים'}>
+              status={icount?.linked ? `מחובר${book.icountNightly !== false ? ' · משיכה כל ערב ב-23:00' : ''}${book.icountAuto ? ' · סנכרון בפתיחה' : ''}${book.icountSyncAt ? ` · עודכן ${new Date(book.icountSyncAt).toLocaleDateString('he-IL')}` : ''}` : 'משיכת מסמכים מ-iCount בלי קבצים'}>
         {owner ? <ICountLive book={book} data={data} cols={cols} flash={flash} onDone={onReload} onLog={onLog} server={server} /> : <div className="mg-note">רק בעלי העסק מגדירים את החיבור.</div>}
       </SetRow>
 
@@ -532,6 +532,24 @@ export function BookView({ book, data, patch, flash, onReload, onEditBook, onDel
     if (Date.now() - Date.parse(book.icountSyncAt || 0) < 20 * 60e3) return;
     icSync(false);
   }, [book.id, !!server]);
+  /* What the nightly pull brought (netlify/icount-core.mjs): its documents are
+     already in the history; their customers join the list here, once, the
+     first time the business opens after it. */
+  useEffect(() => {
+    const nt = book.icountNight;
+    if (!cloud || role !== 'owner' || !nt?.n || !nt.ids?.length || String(book.icountCustAt || '') >= nt.at) return;
+    const ids = new Set(nt.ids), docs = (data.documents || []).filter(d => ids.has(d.id));
+    if (!docs.length) return;
+    (async () => {
+      try {
+        const cp = planCustomers(data.customers || [], docs.map(d => d.customer || {}), 'icount');
+        if (cp.add.length + cp.upd.length) await saveCustomers(cols.customers, [...cp.add, ...cp.upd]);
+        await DB.patch('books', book.id, { icountCustAt: nt.at });
+        flash(`🌙 בערב (${new Date(nt.at).toLocaleDateString('he-IL')}) נכנסו ${nt.n} מסמכים חדשים מ-iCount${cp.add.length ? ` · ${cp.add.length} לקוחות חדשים` : ''}`);
+        if (cp.add.length + cp.upd.length) onReload();
+      } catch { /* tried again next time the business opens */ }
+    })();
+  }, [book.id, book.icountNight?.at, (data.documents || []).length]);
   /* Payment pages: the automatic check reads only the pages still waiting, one
      record each, and a page that was paid brings only its own invoice. Never
      the whole collection: with many documents that alone used up the free

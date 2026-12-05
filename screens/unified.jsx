@@ -2,6 +2,7 @@
 import React, { useState, useMemo } from 'react';
 import { CUST_FIELDS, CUST_LABELS, DEALERS, DOC_TYPES, IL_TZ, IMPORT_TYPES, OF_CONST, PAY_ACC, PAY_CODE, PURCHASE_TYPES, SERIES_LABEL, SOFT_KEY, TAX_PROFILE_KEY, VERSION, addDaysIso, addMonths, archiveAdd, buildLedger, clean, digitsOf, docLabel, docNum, dueOf, enc8859, exportAll, fN, fS, fX, fdate, fmt, heDate, isImported, loadBook, lsGet, normName, pad, periodLabel, r2, rateOf, thisMonth, todayIso, totals, withTimeout, ymd } from '../core.jsx';
 import { planCustomers, saveCustomers } from './customers.jsx';
+import { importedDocCore } from '../netlify/icount-core.mjs';
 import { docTotals } from './docs.jsx';
 import { authReport, periodOf } from './tax.jsx';
 
@@ -398,17 +399,8 @@ export function parseUnified(text, reverse) {
 
 /* A parsed document as one of ours, marked as history from elsewhere. */
 export function importedDoc(h, source) {
-  const n = /^\d+$/.test(h.num) ? Number(h.num) : h.num;
-  const net = Math.abs(h.net), vat = Math.abs(h.vat), total = Math.abs(h.total);
-  return clean({
-    id: `ic_${h.type}_${String(h.num).replace(/[^\w-]/g, '_')}`, type: h.type, series: 'import', source, number: n,
-    date: h.date, customer: h.customer, lines: h.lines, incl: false,
-    vatRate: h.lineVat || (net ? Math.round(vat / net * 100) : 0),
-    net: net || (total - vat), vat, total, withholding: Math.abs(h.withholding) || 0, payments: h.payments,
-    cancelled: h.cancelled, baseRef: h.base ? `${h.base.type}|${h.base.num}` : '',
-    refTitle: h.base ? `${DOC_TYPES[h.base.type]?.label || h.base.type} ${h.base.num}` : '',
-    printCount: 1, createdAt: new Date().toISOString(), importedAt: new Date().toISOString(),
-  });
+  /* The same code as the nightly pull on the server (netlify/icount-core.mjs). */
+  return importedDocCore(h, source, (t) => DOC_TYPES[t]?.label);
 }
 
 export function importedExpense(h, source) {
