@@ -33,7 +33,7 @@ import {
   getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail
 } from 'firebase/auth';
 
-const VERSION = '1.46.1';
+const VERSION = '1.47.0';
 const BUILD_DATE = '30.09.26';
 const OLD_ERP_URL = 'https://tizon-event-default-rtdb.firebaseio.com/tizon_live_data.json';
 const CLOUD_KEY = 'tzbooks_cloud';
@@ -689,9 +689,24 @@ function SegSettings({ book, flash, data, siblings = [], onMerge }) {
       <div className="mg-hint">אפשר גם לשייך פריט לתחום (בעריכת פריט), ספק (בעריכת ספק), וכל מסמך או הוצאה בטופס שלהם.</div>
     </>}
     {siblings.length > 0 && onMerge && <div className="mg-note" style={{ marginTop: 12 }}>
-      <b>עוד עסק עם אותו מספר עוסק:</b> {siblings.map(x => x.book.name).join(', ')}. מבחינת רשות המסים זה עסק אחד.{' '}
-      {siblings.map(x => <button key={x.book.id} className="mg-btn sm" style={{ marginInlineStart: 6 }} onClick={() => onMerge(x)}>אחד את "{x.book.name}" לכאן</button>)}</div>}
+      <b>עוד עסק עם אותו מספר עוסק:</b> {siblings.map(x => x.book.name).join(', ')}. מבחינת רשות המסים זה עסק אחד.
+      {siblings.map(x => <div key={x.book.id} className="combine-opts">
+        <button className="mg-btn sm" onClick={() => onMerge({ ...x, simple: true })}>🔗 שילוב פשוט, כמו ב-iCount</button>
+        <span>הכול במקום אחד, וההכנסות מהחנות מסומנות "🛒 חנות". בלי העתקות ובלי חלוקה לתחומים.</span>
+        <button className="mg-btn ghost sm" onClick={() => onMerge(x)}>איחוד מלא עם תחומים</button>
+        <span>מעתיק לכאן גם הוצאות, ספקים ולקוחות של "{x.book.name}", עם דוח לפי תחום.</span></div>)}</div>}
   </div>);
+}
+
+/* The simple way, as in iCount: one business sees everything, and the store's
+   sales are marked as the store's. Nothing is copied: this business takes the
+   link to the store, and the other one is hidden (and can come back with the
+   same undo as a full merge). */
+async function combineSimple(main, sib) {
+  if (sib.tenant && main.tenant && main.tenant !== sib.tenant) throw new Error(`"${main.name}" כבר מחובר לחנות אחרת. אפשר לשלב רק כשיש חנות אחת.`);
+  const prev = { tenant: main.tenant || '', storeSeg: main.storeSeg || '', segs: segsOf(main), segDefault: main.segDefault || '' };
+  if (sib.tenant && !main.tenant) { await DB.patch('books', main.id, { tenant: sib.tenant }); main.tenant = sib.tenant; }
+  await DB.patch('books', sib.id, { mergedInto: main.id, mergedAt: new Date().toISOString(), mergedSimple: true, mergePrev: prev }); sib.mergedInto = main.id; sib.mergedSimple = true;
 }
 
 /* Undoing a merge: what was copied from the merged business is removed from
@@ -712,7 +727,32 @@ async function unmergeBook(sib, target, onStep) {
   const patch = prev ? { tenant: prev.tenant, storeSeg: prev.storeSeg, segs: prev.segs, segDefault: prev.segDefault }
     : (sib.tenant && target.tenant === sib.tenant ? { tenant: '' } : {});
   if (Object.keys(patch).length) { await DB.patch('books', tid, patch); Object.assign(target, patch); }
-  await DB.patch('books', sib.id, { mergedInto: '', mergedAt: '', unmergedAt: new Date().toISOString() }); sib.mergedInto = '';
+  await DB.patch('books', sib.id, { mergedInto: '', mergedAt: '', mergedSimple: false, unmergedAt: new Date().toISOString() }); sib.mergedInto = ''; sib.mergedSimple = false;
+}
+
+function CombineBox({ main, sib, sibData, flash, onClose, onDone }) {
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(false);
+  const own = sibData ? { exp: (sibData.expenses || []).length, inc: (sibData.incomes || []).length, live: (sibData.documents || []).filter(d => d.series === 'live').length } : null;
+  const run = async () => { setBusy(true); setErr(''); try { await combineSimple(main, sib); setDone(true); flash('השילוב הסתיים'); } catch (e) { setErr(e.message); } setBusy(false); };
+  return (<div className="mg-mod" onClick={busy ? undefined : onClose}><div className="mg-mod-in" onClick={e => e.stopPropagation()}>
+    <div className="mg-mod-h"><h3>שילוב פשוט: "{sib.name}" בתוך "{main.name}"</h3>{!busy && <button className="sf-x" onClick={onClose}>✕</button>}</div>
+    <div className="mg-mod-b">
+      {!done && <>
+        <p className="coach-p" style={{ marginTop: 0 }}>כמו ב-iCount: <b>"{main.name}"</b> יראה את כל ההכנסות, וההזמנות מהאתר יסומנו <b>🛒 חנות</b>. אפשר לסנן "מהחנות" ברשימת ההכנסות.</p>
+        <ul className="merge-list">
+          <li>{sib.tenant ? `החיבור לאתר עובר ל"${main.name}".` : `ל"${sib.name}" אין חיבור לאתר; אם צריך, מחברים את "${main.name}" לחנות בהגדרות העסק.`}</li>
+          <li>מסמכים מ-iCount כבר נמשכים ל"{main.name}". הזמנה מהאתר שיש לה חשבונית ב-iCount נספרת פעם אחת, ומסומנת כחנות.</li>
+          <li>"{sib.name}" לא נמחק: הוא נשאר בתפריט עם הסימון "אוחד", ואפשר לבטל בלחיצה.</li>
+        </ul>
+        {own && (own.exp + own.inc) > 0 && <div className="mg-note warn">ב"{sib.name}" רשומות {own.exp ? (own.exp === 1 ? 'הוצאה אחת' : `${own.exp} הוצאות`) : ''}{own.exp && own.inc ? ' ו' : ''}{own.inc ? (own.inc === 1 ? 'הכנסה ידנית אחת' : `${own.inc} הכנסות ידניות`) : ''} שלא יופיעו ב"{main.name}". כדי לראות גם אותן כאן, בחר "איחוד מלא עם תחומים".</div>}
+        {own && own.live > 0 && <div className="mg-note bad" style={{ marginTop: 8 }}>ב"{sib.name}" יש {own.live} מסמכים אמיתיים במספור משלו. כדאי לברר עם ששון לפני שמשלבים.</div>}
+        {err && <div className="mg-note bad" style={{ marginTop: 8 }}>{err}</div>}
+      </>}
+      {done && <div className="mg-note">✅ שולב. "{main.name}" מציג עכשיו את כל ההכנסות, וההזמנות מהאתר מסומנות 🛒 חנות.</div>}
+    </div>
+    <div className="mg-mod-f">{!done ? <><button className="mg-btn" disabled={busy || !sibData} onClick={run}>{busy ? 'משלב…' : 'שלב עכשיו'}</button><button className="mg-btn ghost" disabled={busy} onClick={onClose}>ביטול</button></>
+      : <button className="mg-btn" onClick={onDone}>סגור וטען מחדש</button>}</div>
+  </div></div>);
 }
 
 /* Merging a business with the same tax id into this one: its records are
@@ -752,7 +792,8 @@ async function mergeLineInto({ main, mainData, sib, sibData, seg, cols, onStep }
   await DB.patch('books', sib.id, { mergedInto: main.id, mergedAt: new Date().toISOString(), mergedSeg: seg, mergePrev: prev }); sib.mergedInto = main.id;
   return out;
 }
-function MergeBox({ main, mainData, sib, sibData, cols, flash, onClose, onDone }) {
+function MergeBox({ main, mainData, sib, sibData, cols, flash, onClose, onDone, simple }) {
+  if (simple) return <CombineBox main={main} sib={sib} sibData={sibData} flash={flash} onClose={onClose} onDone={onDone} />;
   const segs = segsOf(main).length ? segsOf(main) : SEG_DEF;
   const [seg, setSeg] = useState(() => sib.tenant ? (segs.find(s => /חנות|אתר|מקוונ/.test(s)) || segs[0]) : segs[0]);
   const [busy, setBusy] = useState(''), [err, setErr] = useState(''), [done, setDone] = useState(null);
@@ -799,13 +840,15 @@ function buildLedger(book, data) {
   const imp = (data?.documents || []).filter(d => d.series === 'import' && impTypes.includes(d.type));
   const impNums = new Set(imp.map(d => String(d.number)));
   const impUsed = new Set();
+  /* The imported documents that are store orders, so they show as the store's sales. */
+  const viaShop = new Set();
   const inICount = (o) => {
     if (!imp.length) return false;
-    if (o.invoiceNo && impNums.has(String(o.invoiceNo))) return true;
+    if (o.invoiceNo && impNums.has(String(o.invoiceNo))) { const d = imp.find(x => String(x.number) === String(o.invoiceNo)); if (d) viaShop.add(d.id); return true; }
     if (!paidOnPage(o)) return false;
     const t = Date.parse(d10(o.paidAt) || d10(o.createdIso) || d10(o.createdAt));
     const hit = imp.find(d => !impUsed.has(d.id) && Math.abs(d.total - r2(o.total)) < 0.01 && Math.abs(Date.parse(d.date) - t) <= 2 * 86400000);
-    if (hit) { impUsed.add(hit.id); return true; }
+    if (hit) { impUsed.add(hit.id); viaShop.add(hit.id); return true; }
     return false;
   };
   const fromShop = (data?.orders || []).filter(isPaidOrder).filter(o => !inICount(o)).map(o => {
@@ -831,14 +874,14 @@ function buildLedger(book, data) {
     const counts = ['305', '320', '330'].includes(d.type) || (d.type === '400' && book?.dealerType === 'exempt' && !d.refId && !d.deposit);
     if (!counts) return [];
     return [{ id: 'd:' + d.id, src: 'doc', date: d.date, desc: `${docTitle(d)} · ${d.customer?.name || ''}`,
-              cat: 'מסמכים שהופקו', pay: (d.payments || []).map(p => p.kind).join(', '),
+              cat: viaShop.has(d.id) ? 'מכירות בחנות' : 'מסמכים שהופקו', ...(viaShop.has(d.id) ? { viaShop: true } : {}), pay: (d.payments || []).map(p => p.kind).join(', '),
               gross: sign * r2(d.total), vat: rate === 0 ? 0 : sign * r2(d.vat), docNo: docNum(d) }];
   });
   /* Lines of activity: each row's share per line (see segIndex). */
   const segs = segOn(book), sx = segs ? segIndex(book, data) : null, docById = segs ? new Map((data?.documents || []).map(d => [d.id, d])) : null;
   if (segs) {
     fromShop.forEach(r => { r.segSplit = { [segStore(book)]: 1 }; });
-    fromDocs.forEach(r => { r.segSplit = docSegs(docById.get(r.id.slice(2)) || {}, book, sx); });
+    fromDocs.forEach(r => { r.segSplit = r.viaShop ? { [segStore(book)]: 1 } : docSegs(docById.get(r.id.slice(2)) || {}, book, sx); });
     manual.forEach(r => { r.segSplit = { [segsOf(book).includes(r.seg) ? r.seg : segMain(book)]: 1 }; });
   }
   const income = [...fromShop, ...fromDocs, ...manual].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -1063,6 +1106,8 @@ li.done .ln-t{text-decoration:line-through;color:#8a94a0;font-weight:500}
 .seg-pill input{border:0;background:transparent;width:110px;padding:4px 2px;font:inherit;min-width:0}.seg-pill button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:14px}.seg-pill.add{border-style:dashed}
 .side button.bk.merged{opacity:.6}.side button.bk.merged .lbl::after{content:' · אוחד';font-size:.8em;color:var(--muted)}
 .newver{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:80;background:#2f5d46;color:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25);font-weight:700;max-width:calc(100vw - 32px)}
+.combine-opts{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin-top:10px;font-size:13.5px}.combine-opts span{color:var(--muted)}
+@media (max-width:640px){.combine-opts{grid-template-columns:1fr}}
 .merge-list{margin:6px 0 12px;padding-inline-start:18px;font-size:14px;line-height:1.8}
 .collect{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}.collect > *{min-width:0}
 .col-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}.col-acts{display:flex;gap:6px}
@@ -1586,6 +1631,7 @@ const verCmp = (a, b) => {
 };
 
 const CHANGES = [
+  { v: '1.47.0', date: '05.12.26', items: ['שילוב פשוט של הקליניקה והחנות, כמו ב-iCount (הגדרות העסק ← שילוב עסקים ותחומי פעילות): הכול בעסק אחד, וההכנסות מהאתר מסומנות "🛒 חנות". בלי העתקות ובלי חלוקה לתחומים; העסק השני נשאר מוסתר ואפשר לבטל.', 'ברשימת ההכנסות: הזמנה מהאתר שיש לה חשבונית ב-iCount מסומנת עכשיו 🛒 חנות (ולא "מסמכים שהופקו"), ונכללת בסינון "מהחנות".'] },
   { v: '1.46.1', date: '02.10.26', items: ['דוח שבועי: שבוע מלא מראשון עד שבת (במקום שישי עד חמישי). במייל ובחלון הוא מגיע ביום ראשון בבוקר על השבוע שעבר; בלשונית "השבוע" רואים את השבוע הנוכחי מראשון.'] },
   { v: '1.46.0', date: '02.10.26', items: ['📎 צירוף קבצים למאמן: תמונה, צילום מסך (אפשר להדביק עם Ctrl+V), PDF, אקסל או טקסט. תמונה מכווצת כבר במכשיר (למשל מ-3 MB לכ-300 KB) לפני השליחה, ורואים כמה.', 'המאמן מנתח את הקובץ: למשל צילום של רישום שגוי, והוא אומר מה לא תקין, למה, ואיך מתקנים (איזה מסך, איזה שדה, מה הערך הנכון).'] },
   { v: '1.45.3', date: '02.10.26', items: [
@@ -4258,7 +4304,7 @@ function BookSettings({ book, data, cols, flash, server, user, payOk, role, onEd
         {owner && <button className="mg-btn sm" style={{ marginTop: 8 }} onClick={onEditBook}>✎ עריכת פרטי העסק, מצב המסמכים והמספור</button>}
       </SetRow>
 
-      {owner && <SetRow icon="🧩" title="תחומי פעילות" ok={segOn(book) ? true : siblings.length ? false : null} open={open === 'segs'} onOpen={() => tog('segs')}
+      {owner && <SetRow icon="🧩" title="שילוב עסקים ותחומי פעילות" ok={segOn(book) ? true : siblings.length ? false : null} open={open === 'segs'} onOpen={() => tog('segs')}
               status={segOn(book) ? segsOf(book).join(' · ') : siblings.length ? `יש עוד עסק עם אותו מספר עוסק (${siblings.map(x => x.book.name).join(', ')}): כדאי לאחד ולחלק לתחומים` : 'עסק אחד, בלי חלוקה לתחומים'}>
         <SegSettings book={book} flash={flash} data={data} siblings={siblings} onMerge={onMerge} /></SetRow>}
 
@@ -4598,7 +4644,7 @@ function BookView({ book, data, patch, flash, onReload, onEditBook, onDeleteBook
 
   return (
     <div className={ro ? 'ro' : ''}>
-      {book.mergedInto && <div className="mg-note warn" style={{ marginBottom: 12 }}><b>העסק הזה אוחד לתוך "{mergedName || 'עסק אחר'}".</b> כל הנתונים שלו שמורים כאן כמו שהיו; עותק שלהם הועבר לשם.{' '}
+      {book.mergedInto && <div className="mg-note warn" style={{ marginBottom: 12 }}><b>העסק הזה {book.mergedSimple ? 'שולב' : 'אוחד'} לתוך "{mergedName || 'עסק אחר'}".</b> {book.mergedSimple ? 'ההכנסות מהחנות מוצגות שם, מסומנות 🛒 חנות. כל הנתונים של העסק הזה שמורים כאן כמו שהיו.' : 'כל הנתונים שלו שמורים כאן כמו שהיו; עותק שלהם הועבר לשם.'}{' '}
         {onOpenBook && <button className="mg-btn sm" onClick={() => onOpenBook(book.mergedInto)}>לעסק המאוחד</button>}{' '}
         {role === 'owner' && onUnmerge && <button className="mg-btn sm" style={{ background: '#b3412f' }} disabled={!!unBusy} onClick={async () => {
           if (!window.confirm(`לבטל את האיחוד? העותקים שהועברו ל"${mergedName || 'העסק השני'}" יוסרו משם, והעסק הזה יחזור לתפריט כמו שהיה.`)) return;
@@ -4687,7 +4733,7 @@ function BookView({ book, data, patch, flash, onReload, onEditBook, onDeleteBook
       {sub === 'collect' && <CollectTab book={book} data={data} save={save} remove={remove} patch={patch} flash={flash} payOk={payOk} ro={ro}
         onPayCreated={payCreated} onLedger={(r) => { const c = (data.customers || []).find(x => normName(x.name) === normName(r.customer.name)); setLedgerPick({ kind: 'cust', id: c ? c.id : 'doc:' + normName(r.customer.name), n: Date.now() }); setSub('ledger'); }} />}
       {sub === 'segs' && <SegmentsTab book={book} data={data} ledger={ledger} onSettings={role === 'owner' ? () => { try { sessionStorage.setItem('tzbooks_bset', 'segs'); } catch {} setSub('bset'); } : null} />}
-      {merge && <MergeBox main={book} mainData={data} sib={merge.book} sibData={siblings.find(x => x.book.id === merge.book.id)?.data} cols={cols} flash={flash}
+      {merge && <MergeBox simple={!!merge.simple} main={book} mainData={data} sib={merge.book} sibData={siblings.find(x => x.book.id === merge.book.id)?.data} cols={cols} flash={flash}
         onClose={() => setMerge(null)} onDone={() => { setMerge(null); onReload(); }} />}
       {sub === 'vat' && <VatTab totals={tot} rate={rate} book={book} />}
       {sub === 'bset' && <><div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}><h3 style={{ margin: 0, flex: 1 }}>⚙ הגדרות · {book.name}</h3>
@@ -4832,7 +4878,7 @@ function IncomeList({ income, linked, onEdit, onDel, onDoc, onManual }) {
   const [src, setSrc] = useState('all');
   const [q, setQ] = useState('');
   const list = income.filter(i => (!month || (i.date || '').startsWith(month))
-    && (src === 'all' || (src === 'shop' ? i.src === 'shop' : i.src !== 'shop'))
+    && (src === 'all' || (src === 'shop' ? (i.src === 'shop' || i.viaShop) : (i.src !== 'shop' && !i.viaShop)))
     && (!q || (i.desc + ' ' + (i.docNo || '') + ' ' + (i.customer || '')).includes(q.trim())));
   const sum = list.reduce((a, i) => a + i.gross, 0), vat = list.reduce((a, i) => a + i.vat, 0);
   const [lim, more] = useLimit([month, src, q]);
@@ -4864,7 +4910,7 @@ function IncomeList({ income, linked, onEdit, onDel, onDoc, onManual }) {
               <td>{heDate(i.date)}</td>
               <td>{i.desc}{i.customer ? <span style={{ color: 'var(--muted)' }}> · {i.customer}</span> : null}
                 {i.review && <span className="mg-chip warn" style={{ marginInlineStart: 6 }}>לבדיקה</span>}</td>
-              <td><span className={'mg-chip ' + (i.src === 'shop' ? 'ok' : '')}>{i.cat}</span></td>
+              <td><span className={'mg-chip ' + (i.src === 'shop' || i.viaShop ? 'ok' : '')}>{i.src === 'shop' || i.viaShop ? '🛒 חנות' : i.cat}</span></td>
               <td>{i.pay || '—'}</td>
               <td>{i.docNo || <span style={{ color: 'var(--warn)' }}>חסר</span>}</td>
               <td>{fmt(i.gross - i.vat)}</td><td>{fmt(i.vat)}</td><td><b>{fmt(i.gross)}</b></td>
