@@ -5,6 +5,82 @@ import { Box, COLS, COL_GUESS, CUST_FIELDS, CUST_LABELS, DB, DOC_TYPES, Field, S
 import { planItems } from './ledgers.jsx';
 import { importedDoc } from './unified.jsx';
 
+/* Customers with an email and little else (most came from the store, which
+   asks only for an email at sign-up). What the documents and the store orders
+   say about the same email fills them in; the rest is sorted into ones who
+   bought (worth asking for details) and ones who only signed up. Only empty
+   fields are filled, and a name that is just the email is replaced. */
+export const realName = (c) => { const n = String(c?.name || '').trim(); return !!n && !n.includes('@') && /[a-zA-Z֐-׿]/.test(n); };
+export function custFixPlan(list, docs, orders, activity) {
+  const by = new Map();
+  const put = (email, x, at) => { const e = normEmail(email); if (!e) return; (by.get(e) || by.set(e, []).get(e)).push({ ...x, at: at || '' }); };
+  (docs || []).forEach(d => { if (d.cancelled) return; const c = d.customer || {}; put(c.email, { name: c.name, phone: c.phone, taxId: c.taxId, address: c.address, city: c.city, from: 'doc' }, d.date); });
+  (orders || []).forEach(o => put(o.customerEmail || o.emailKey, { name: o.customerName, phone: o.customerPhone, taxId: o.customerTaxId, address: o.customerAddress, from: 'order' }, d10(o.paidAt) || d10(o.createdIso) || d10(o.createdAt)));
+  const named = new Map(); list.forEach(c => { const e = normEmail(c.email); if (e && realName(c)) (named.get(e) || named.set(e, []).get(e)).push(c); });
+  const out = { fill: [], dup: [], bought: [], reg: [], target: 0 };
+  list.forEach(c => {
+    const e = normEmail(c.email); if (!e) return;
+    const noName = !realName(c), noPhone = !normPhone(c.phone);
+    if (!noName && !noPhone) return;
+    out.target++;
+    const hits = (by.get(e) || []).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const fix = {};
+    if (noName) { const cnt = {}; hits.filter(realName).forEach(h => { const n = String(h.name).trim(); cnt[n] = (cnt[n] || 0) + 1; });
+      const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (best) fix.name = best[0]; }
+    if (noPhone) { const h = hits.find(h => normPhone(h.phone)); if (h) fix.phone = String(h.phone).trim(); }
+    ['taxId', 'address', 'city'].forEach(k => { if (!String(c[k] || '').trim()) { const h = hits.find(h => String(h[k] || '').trim()); if (h) fix[k] = String(h[k]).trim(); } });
+    if (fix.name || fix.phone) { out.fill.push({ c, fix, rec: clean({ ...c, ...fix }) }); return; }
+    const twin = (named.get(e) || []).find(x => x.id !== c.id);
+    if (noName && twin) { out.dup.push({ c, twin }); return; }
+    const a = activity[c.id];
+    if (a && (a.ds.length || a.os.length)) out.bought.push({ c, a }); else if (noName && noPhone) out.reg.push({ c }); else out.bought.push({ c, a });
+  });
+  return out;
+}
+
+export function CustFix({ list, data, activity, cols, patch, flash, onClose, onDups, hideReg, setHideReg, ro }) {
+  const plan = useMemo(() => custFixPlan(list, data.documents, data.orders, activity), [list, data.documents, data.orders, activity]);
+  const [busy, setBusy] = useState(''); const [open, setOpen] = useState('fill');
+  const go = async () => {
+    setBusy('0 / ' + plan.fill.length);
+    const recs = plan.fill.map(x => x.rec);
+    const n = await saveCustomers(cols.customers, recs, (a, b) => setBusy(`${a} / ${b}`));
+    patch('customers', l => l.map(x => recs.find(r => r.id === x.id) || x));
+    setBusy(''); flash(n === recs.length ? `הושלמו פרטים ל-${n} לקוחות` : `נשמרו ${n} מתוך ${recs.length}. אפשר ללחוץ שוב להשלמת השאר.`);
+  };
+  const who = (c) => realName(c) ? c.name : c.email;
+  const sec = (k, title, n, body) => <div style={{ borderTop: '1px solid var(--line)', paddingTop: 8, marginTop: 8 }}>
+    <button className="mg-linkish" onClick={() => setOpen(open === k ? '' : k)}><b>{open === k ? '▾' : '▸'} {title}: {n}</b></button>
+    {open === k && n > 0 && <div style={{ marginTop: 6 }}>{body}</div>}</div>;
+  const lst = (rows, cell) => <div className="mg-tblwrap" style={{ maxHeight: 300, overflow: 'auto' }}><table className="mg-tbl"><tbody>
+    {rows.slice(0, 300).map((x, i) => <tr key={x.c.id}>{cell(x, i)}</tr>)}</tbody></table>{rows.length > 300 && <div className="mg-hint">ועוד {rows.length - 300}…</div>}</div>;
+  return (
+    <div data-tour="cust-fixer" className="mg-card cust-fix" style={{ marginBottom: 14, padding: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <b>🧹 השלמת פרטי לקוחות · {plan.target} לקוחות עם אימייל בלי שם או בלי טלפון</b>
+        <button className="mg-btn ghost sm" onClick={onClose}>סגור</button>
+      </div>
+      <div className="mg-hint" style={{ marginTop: 4 }}>רובם הגיעו מהחנות, שבה נרשמים עם אימייל בלבד. בדקתי מול כל המסמכים והזמנות החנות עם אותו אימייל. רק שדות ריקים מתמלאים; בחנות ובאיקאונט לא משתנה דבר.</div>
+      {sec('fill', '✅ אפשר להשלים אוטומטית', plan.fill.length, <>
+        {lst(plan.fill, (x) => <><td dir="ltr">{x.c.email}</td><td>{Object.entries(x.fix).map(([k, v]) => <span key={k} className="mg-chip" style={{ marginInlineEnd: 4 }}>{CUST_LABELS[k]}: {v}</span>)}</td></>)}
+        {!ro && <button className="mg-btn" style={{ marginTop: 8 }} disabled={!!busy} onClick={go}>{busy ? `שומר… ${busy}` : `השלם ${plan.fill.length} לקוחות`}</button>}</>)}
+      {sec('dup', '👥 כפולים: אותו אימייל כבר רשום עם שם', plan.dup.length, <>
+        {lst(plan.dup, (x) => <><td dir="ltr">{x.c.email}</td><td>כבר קיים בשם <b>{x.twin.name}</b></td></>)}
+        <button className="mg-btn ghost" style={{ marginTop: 8 }} onClick={onDups}>🔍 פתח איתור כפילויות ומזג</button></>)}
+      {sec('bought', '🛒 קנו, אבל אין שם או טלפון באף מקום', plan.bought.length, <>
+        {lst(plan.bought, (x) => <><td>{who(x.c)}</td><td dir="ltr">{x.c.email}</td><td>{x.a?.total ? fmt(x.a.total) : ''}</td><td>{x.a?.last ? heDate(x.a.last) : ''}</td></>)}
+        <div className="mg-hint" style={{ marginTop: 6 }}>אלה שווים פנייה: אפשר לייצא ולשלוח להם בקשה להשלים פרטים, או למלא ידנית בכרטיס הלקוח.</div>
+        <button className="mg-btn ghost sm" style={{ marginTop: 6 }} onClick={() => downloadCSV('customers-missing-details.csv', [['שם', 'אימייל', 'טלפון', 'מחזור', 'פעילות אחרונה'],
+          ...plan.bought.map(x => [realName(x.c) ? x.c.name : '', x.c.email, x.c.phone || '', r2(x.a?.total || 0), x.a?.last || ''])])}>⬇ ייצוא לפנייה</button></>)}
+      {sec('reg', '📭 נרשמו בלבד: אימייל בלי שום קנייה או מסמך', plan.reg.length, <>
+        {lst(plan.reg, (x) => <><td dir="ltr">{x.c.email}</td><td>{(x.c.sources || []).map(s => SRC_LABEL[s] || s).join(' · ')}</td></>)}
+        <div className="mg-hint" style={{ marginTop: 6 }}>לא מוחקים אותם: הם רשומים בחנות, ומחיקה כאן תחזיר אותם בסנכרון הבא. עדיף להסתיר אותם מהרשימה; מי שיקנה יופיע שוב לבד.</div>
+        <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14, marginTop: 6 }}>
+          <input type="checkbox" className="hide-reg" style={{ width: 'auto' }} checked={hideReg} onChange={e => setHideReg(e.target.checked)} />הסתר אותם מרשימת הלקוחות</label></>)}
+    </div>
+  );
+}
+
 export function sameCustomer(a, b) {
   if (!a || !b) return false;
   const ta = normTax(a.taxId), tb = normTax(b.taxId);
@@ -400,6 +476,9 @@ export function CustomersTab({ book, data, cols, patch, flash, ro, role = 'owner
   const [busy, setBusy] = useState('');
   const [storeCust, setStoreCust] = useState(null);
   const [dups, setDups] = useState(false);
+  const [fix, setFix] = useState(false);
+  const [hideReg, setHideReg0] = useState(() => { try { return localStorage.getItem('tzbooks_hide_reg_' + book.id) === '1'; } catch { return false; } });
+  const setHideReg = (v) => { setHideReg0(v); try { localStorage.setItem('tzbooks_hide_reg_' + book.id, v ? '1' : ''); } catch { /* only this screen */ } };
 
   /* What each customer did: documents issued or imported, and store orders. */
   const activity = useMemo(() => {
@@ -461,7 +540,11 @@ export function CustomersTab({ book, data, cols, patch, flash, ro, role = 'owner
   };
 
   const nq = q.trim().toLowerCase();
-  const shown = list.filter(c => (!src || (c.sources || []).includes(src))
+  /* Signed up only: an email, no name, no phone, and nothing bought or billed. */
+  const isReg = (c) => normEmail(c.email) && !realName(c) && !normPhone(c.phone) && !(activity[c.id]?.ds.length || activity[c.id]?.os.length);
+  const regN = useMemo(() => list.filter(isReg).length, [list, activity]);
+  const thinN = useMemo(() => list.filter(c => normEmail(c.email) && (!realName(c) || !normPhone(c.phone))).length, [list]);
+  const shown = list.filter(c => (!hideReg || !isReg(c)) && (!src || (c.sources || []).includes(src))
     && (!nq || [c.name, c.email, c.phone, c.taxId, c.city].some(v => String(v || '').toLowerCase().includes(nq))))
     .sort((a, b) => (activity[b.id]?.last || '').localeCompare(activity[a.id]?.last || '') || (a.name || '').localeCompare(b.name || '', 'he'));
 
@@ -508,12 +591,16 @@ export function CustomersTab({ book, data, cols, patch, flash, ro, role = 'owner
         <button className="mg-btn" onClick={() => setEdit({})}>＋ לקוח</button>
         <button className="mg-btn ghost" onClick={() => setImp(true)}>⬆ ייבוא מ-iCount (אקסל / CSV)</button>
         {!ro && <button data-tour="cust-dups" className="mg-btn ghost" onClick={() => setDups(true)}>🔍 איתור כפילויות</button>}
+        {thinN > 0 && <button data-tour="cust-fix" className="mg-btn ghost" onClick={() => setFix(!fix)}>🧹 השלמת פרטים ({thinN})</button>}
         <button className="mg-btn ghost sm keep" onClick={() => downloadCSV(`customers-${book.name}.csv`, [
           [...CUST_FIELDS.map(k => CUST_LABELS[k]), 'מקור', 'מחזור', 'פעילות אחרונה'],
           ...shown.map(c => [...CUST_FIELDS.map(k => c[k] || ''), (c.sources || []).map(s => SRC_LABEL[s] || s).join(' '), r2(activity[c.id]?.total || 0), activity[c.id]?.last || ''])
         ])}>⬇ ייצוא</button>
       </div>
 
+      {fix && <CustFix list={list} data={data} activity={activity} cols={cols} patch={patch} flash={flash} ro={ro} hideReg={hideReg} setHideReg={setHideReg}
+                       onClose={() => setFix(false)} onDups={() => { setFix(false); setDups(true); }} />}
+      {hideReg && regN > 0 && <div className="mg-hint" style={{ marginBottom: 8 }}>{regN} שנרשמו בלבד (אימייל בלי קנייה) מוסתרים · <button className="mg-linkish" onClick={() => setHideReg(false)}>הצג</button></div>}
       {dups && <DupFinder list={list} activity={activity} cols={cols} patch={patch} flash={flash} onClose={() => setDups(false)} />}
       <ViewSwitch />
       <div data-tour="cust-table" className="mg-tblwrap"><table className="mg-tbl">
