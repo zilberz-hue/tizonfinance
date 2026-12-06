@@ -805,7 +805,7 @@ export function ICountLive({ book, data, cols, flash, onDone, onLog, server }) {
   };
   const setNightly = async (v) => {
     setNight(v);
-    try { await DB.patch('books', book.id, { icountNightly: v }); flash(v ? 'כל ערב ב-23:00 המסמכים החדשים מ-iCount ייכנסו לבד, גם כשהתוכנה סגורה' : 'המשיכה הלילית כובתה'); } catch { flash('השמירה נכשלה'); }
+    try { await DB.patch('books', book.id, { icountNightly: v }); flash(v ? 'כל ערב ב-21:30 המסמכים החדשים מ-iCount ייכנסו לבד, גם כשהתוכנה סגורה' : 'המשיכה הלילית כובתה'); } catch { flash('השמירה נכשלה'); }
   };
   const nt = book.icountNight;
   return (
@@ -831,7 +831,7 @@ export function ICountLive({ book, data, cols, flash, onDone, onLog, server }) {
         <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14, marginTop: 10 }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={auto} onChange={e => setAutoSync(e.target.checked)} />מסמכים חדשים נכנסים לבד, פעם ביום (כשפותחים את העסק)</label>
         <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14, marginTop: 6 }}>
-          <input type="checkbox" className="ic-night" style={{ width: 'auto' }} checked={night} onChange={e => setNightly(e.target.checked)} />🌙 משיכה אוטומטית כל ערב ב-23:00 (בשרת, גם כשהתוכנה סגורה)</label>
+          <input type="checkbox" className="ic-night" style={{ width: 'auto' }} checked={night} onChange={e => setNightly(e.target.checked)} />🌙 משיכה אוטומטית כל ערב ב-21:30 (בשרת, גם כשהתוכנה סגורה)</label>
         {night && nt?.at && <div className="mg-hint" style={{ fontSize: 13, marginTop: 4 }}>{nt.err ? `המשיכה הלילית האחרונה (${new Date(nt.at).toLocaleString('he-IL')}) נכשלה: ${nt.err}` : `משיכה לילית אחרונה: ${new Date(nt.at).toLocaleString('he-IL')} · ${nt.n ? `נכנסו ${nt.n} מסמכים חדשים` : 'לא היו מסמכים חדשים'}`}</div>}
         {err && <div className="mg-note bad" style={{ marginTop: 10 }}>{err}</div>}
         {res && <div style={{ marginTop: 12 }}>

@@ -248,7 +248,7 @@ export function BookSettings({ book, data, cols, flash, server, user, payOk, rol
       </SetRow>
 
       <SetRow icon="🔗" title="iCount" ok={icount ? !!icount.linked : null} open={open === 'icount'} onOpen={() => tog('icount')}
-              status={icount?.linked ? `מחובר${book.icountNightly !== false ? ' · משיכה כל ערב ב-23:00' : ''}${book.icountAuto ? ' · סנכרון בפתיחה' : ''}${book.icountSyncAt ? ` · עודכן ${new Date(book.icountSyncAt).toLocaleDateString('he-IL')}` : ''}` : 'משיכת מסמכים מ-iCount בלי קבצים'}>
+              status={icount?.linked ? `מחובר${book.icountNightly !== false ? ' · משיכה כל ערב ב-21:30' : ''}${book.icountAuto ? ' · סנכרון בפתיחה' : ''}${book.icountSyncAt ? ` · עודכן ${new Date(book.icountSyncAt).toLocaleDateString('he-IL')}` : ''}` : 'משיכת מסמכים מ-iCount בלי קבצים'}>
         {owner ? <ICountLive book={book} data={data} cols={cols} flash={flash} onDone={onReload} onLog={onLog} server={server} /> : <div className="mg-note">רק בעלי העסק מגדירים את החיבור.</div>}
       </SetRow>
 

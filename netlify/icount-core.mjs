@@ -2,7 +2,7 @@
    (netlify/functions/books-icount-nightly.mjs), so a document pulled at night
    is byte for byte the document the app would have pulled itself.
 
-   The nightly run: every evening at 23:00 Israel time, for each business
+   The nightly run: every evening at 21:30 Israel time, for each business
    linked to iCount (unless its owner turned the nightly pull off), the
    documents of the last days are read from iCount and the new ones are added
    to the packed history (books/{id}/archive) as a chunk of their own. Nothing
@@ -56,7 +56,7 @@ export const ilNow = (now = new Date()) => {
 };
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
-export const NIGHT_HOUR = 23;
+export const NIGHT_HOUR = 21;
 export const NIGHT_DAYS = 7;
 
 /* One pass. deps: books(), linked(book) -> token|null, pull(token, from, to) -> { docs },
