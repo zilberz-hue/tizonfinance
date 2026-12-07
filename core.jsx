@@ -35,7 +35,7 @@ import { HelpView, SettingsView, UsersView } from './lazy.jsx';
 import { BookForm, StoreLogin, TourOverlay, Welcome, WhatsNew, tourSteps } from './screens/shell.jsx';
 import { makeArchive } from './screens/unified.jsx';
 
-export const VERSION = '1.52.0';
+export const VERSION = '1.52.1';
 
 export const BUILD_DATE = '30.09.26';
 
@@ -1576,7 +1576,8 @@ tr.grp td .grp-t{float:left;direction:ltr}
 .cust-tabs .mg-tab{padding:6px 14px;font-size:14.5px}
 .all-tbl td.go,.all-stats .mg-stat.go{cursor:pointer}.all-tbl td.go:hover{background:#f6efe1;text-decoration:underline}
 .all-stats .mg-stat.go:hover{box-shadow:0 0 0 2px var(--gold)}.all-tbl.flash{box-shadow:0 0 0 3px var(--gold);transition:box-shadow .3s}
-.menu-row{display:flex;align-items:center;cursor:default}.menu-row.off{opacity:.45}
+.menu-row{display:flex;align-items:center;cursor:grab;touch-action:none;user-select:none}.menu-row.drag{cursor:grabbing;background:#f6efe1;box-shadow:0 2px 10px rgba(0,0,0,.15);position:relative;z-index:2}
+.menu-row .grip{color:var(--muted);margin-inline-end:4px;font-size:15px}.menu-row.off{opacity:.45}
 .menu-ctl{margin-inline-start:auto;display:flex;gap:2px}.menu-ctl button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 6px;cursor:pointer;font-size:12px}
 .menu-edit{padding:8px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.menu-edit .mg-linkish{font-size:13px;color:var(--muted)}
 .cust-search{margin:-4px 0 14px;max-width:560px}.cust-search input{font-size:16px;padding:11px 14px;border-radius:12px}
@@ -1747,6 +1748,7 @@ export const verCmp = (a, b) => {
 };
 
 export const CHANGES = [
+  { v: '1.52.1', date: '07.12.26', items: ['⭐ סידור התפריט בגרירה (עכבר או אצבע) במקום חצים.'] },
   { v: '1.52.0', date: '07.12.26', items: ['⭐ סדר את התפריט (בתחתית תפריט הצד): מזיזים כל פריט למעלה או למטה ומסתירים מה שלא צריך. הסידור נשמר ועובר לכל המכשירים; "סדר ברירת מחדל" מחזיר את המקורי.', 'כל העסקים: לחיצה על הכנסות, הוצאות, רווח או מע״מ בטבלה פותחת את העסק ישר במסך הנכון. גם "מה דורש טיפול" פותח ישר את המסך המתאים (בנק, הוצאות, הכנסות).'] },
   { v: '1.51.1', date: '07.12.26', items: ['תפריט הצד מסודר מחדש: העסקים למעלה, אחריהם כל העסקים, ואז הכלים (חיפוש ושאלות, המאמן, מסלול השקה) והכללי.', 'כרטסת ללקוח בקלות: בכרטיס הלקוח ← כרטסת ← בוחרים שנה (למשל 2025) ← 💬 וואטסאפ, ✉ מייל או 🖨 PDF. גם בכרטסת המלאה נוספו כפתורי שנה ושליחה בוואטסאפ.'] },
   { v: '1.51.0', date: '07.12.26', items: ['◻ מצב פשוט: 5 לשוניות במקום 18. 🏠 בית, 🧾 מסמכים (כולל סליקה וגבייה), 👥 לקוחות (כולל פריטים), 💸 הוצאות (כולל ספקים ובנק), 📊 דוחות (מע״מ, רווח והפסד, כרטסת, ייצוא ועוד). בתוך כל לשונית יש שורת לשוניות קטנות. שום דבר לא נמחק, ו"☰ כל הלשוניות" מחזיר את הרשימה המלאה.', 'הפקת מסמך מהירה יותר: ללקוח קיים לא מוצגים שדות בכלל; ללקוח חדש רק טלפון ואימייל (ח.פ. וכתובת בלחיצה). אמצעי התשלום בלחיצה אחת, והתוכנה זוכרת את האחרון. ניכוי במקור והערה נפתחים רק כשצריך.', 'הגדרות: רק 6 השורות של היום-יום. השאר תחת "הגדרות מתקדמות".', 'כרטיס לקוח כמו ב-iCount: שם, יתרה ומחזור למעלה; טלפון, וואטסאפ ואימייל בלחיצה; לשוניות פרטי הלקוח, מסמכים וכרטסת. רשימת הלקוחות מצומצמת לשם, טלפון, אימייל, מחזור ופעילות אחרונה.', '🔍 שורת חיפוש לקוח בראש כל עסק, כמו ב-iCount: מקלידים שם, טלפון, אימייל או ח.פ., ובחירה פותחת מיד את כרטיס הלקוח.'] },
@@ -2154,6 +2156,7 @@ export function App() {
   const [navOpen, setNavOpen] = useState(false);
   const [menuPref, setMenuPref] = useState(() => lsGet('tzbooks_menu', {}) || {});
   const [menuEdit, setMenuEdit] = useState(false);
+  const [menuDrag, setMenuDrag] = useState(null);
   /* On a computer the side bar can fold to a narrow strip of icons; remembered on this device. */
   const [mini, setMini] = useState(() => { try { return localStorage.getItem('tzbooks_side_mini') === '1'; } catch { return false; } });
   const toggleMini = () => setMini(m => { try { localStorage.setItem('tzbooks_side_mini', m ? '0' : '1'); } catch {} return !m; });
@@ -2417,22 +2420,30 @@ export function App() {
           const pos = (x) => { const i = order.indexOf(x.id); return i < 0 ? 1000 + items.indexOf(x) : i; };
           const list = custom ? [...items].sort((a, b) => pos(a) - pos(b)) : items;
           const save = (n) => { setMenuPref(n); lsSet('tzbooks_menu', n); };
-          const move = (id, d) => { const ids = list.map(x => x.id), i = ids.indexOf(id), j = i + d; if (j < 0 || j >= ids.length) return;
-            [ids[i], ids[j]] = [ids[j], ids[i]]; save({ ...m, order: ids }); };
+          /* Dragging (mouse or finger): the row follows the pointer over the others; the order is saved when it is let go. */
+          const dragTo = (e) => {
+            if (!menuDrag) return;
+            const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.menu-row');
+            const over = el?.dataset.id; if (!over || over === menuDrag) return;
+            const ids = list.map(x => x.id).filter(x => x !== menuDrag); ids.splice(ids.indexOf(over) + (list.findIndex(x => x.id === over) > list.findIndex(x => x.id === menuDrag) ? 1 : 0), 0, menuDrag);
+            setMenuPref({ ...m, order: ids });
+          };
+          const drop = () => { if (!menuDrag) return; setMenuDrag(null); save({ ...m, order: list.map(x => x.id) }); };
           const hide = (id) => { const h = new Set(hidden); h.has(id) ? h.delete(id) : h.add(id); save({ ...m, order: list.map(x => x.id), hidden: [...h] }); };
           const out = []; let sec = null;
           list.forEach(x => {
             if (!menuEdit && hidden.has(x.id) && cur !== x.go) return;
             if (!custom && x.sec !== sec) { sec = x.sec; out.push(<div key={'s:' + sec} data-tour={sec === 'העסקים' ? 'side-books' : undefined} className="sec">{sec}</div>); }
-            if (menuEdit) out.push(<div key={x.id} className={'bk menu-row' + (hidden.has(x.id) ? ' off' : '')}>
-              <span className="ic">{x.ic}</span><span className="lbl">{x.lbl}</span>
-              <span className="menu-ctl"><button onClick={() => move(x.id, -1)} aria-label="למעלה">▲</button><button onClick={() => move(x.id, 1)} aria-label="למטה">▼</button>
-                <button onClick={() => hide(x.id)} title={hidden.has(x.id) ? 'הצג' : 'הסתר'}>{hidden.has(x.id) ? '🙈' : '👁'}</button></span></div>);
+            if (menuEdit) out.push(<div key={x.id} data-id={x.id} className={'bk menu-row' + (hidden.has(x.id) ? ' off' : '') + (menuDrag === x.id ? ' drag' : '')}
+                onPointerDown={(e) => { if (e.target.closest('button')) return; e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); setMenuDrag(x.id); }}
+                onPointerMove={dragTo} onPointerUp={drop} onPointerCancel={drop}>
+              <span className="grip" aria-hidden="true">⠿</span>{typeof x.ic === 'string' ? <span className="ic">{x.ic}</span> : x.ic}<span className="lbl">{x.lbl}</span>
+              <span className="menu-ctl"><button onClick={() => hide(x.id)} title={hidden.has(x.id) ? 'הצג' : 'הסתר'}>{hidden.has(x.id) ? '🙈' : '👁'}</button></span></div>);
             else out.push(<button key={x.id} data-tour={x.tour} className={'bk' + (cur === x.go ? ' on' : '') + (x.book?.mergedInto ? ' merged' : '')} onClick={() => setCur(x.go)}
               title={x.book?.mergedInto ? `${x.lbl} (אוחד)` : (x.title || x.lbl)}>{typeof x.ic === 'string' ? <span className="ic">{x.ic}</span> : x.ic}<span className="lbl">{x.lbl}</span></button>);
           });
           return <>{custom && !menuEdit && <div data-tour="side-books" className="sec">⭐ התפריט שלי</div>}
-            {menuEdit && <div className="sec">⭐ סדר את התפריט: ▲▼ להזזה, 👁 להסתרה</div>}
+            {menuEdit && <div className="sec">⭐ גרור כדי לסדר · 👁 להסתרה</div>}
             {out}
             {!menuEdit && <button data-tour="side-new" className="bk" onClick={() => setBookForm({})} style={{ color: 'var(--gold)', fontWeight: 700 }} title="עסק חדש"><span className="ic">＋</span><span className="lbl">עסק חדש</span></button>}
             <div className="menu-edit">{menuEdit ? <><button className="mg-btn sm" onClick={() => setMenuEdit(false)}>✓ סיום</button>
