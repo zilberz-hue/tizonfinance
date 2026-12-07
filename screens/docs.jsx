@@ -626,7 +626,14 @@ export function DocForm({ book, docs, customers = [], items = [], preset, series
   const [seg, setSeg] = useState(() => preset?.from?.seg || preset?.seg || '');
   const tot = T.lines ? docTotals(lines, incl, vatRate) : null;
   const refOpen = ref && type === '400' ? openOf(ref, docs) : 0;
-  const [pays, setPays] = useState(() => [{ kind: 'העברה בנקאית', amount: ref && type === '400' ? refOpen : '', date: todayIso(), details: '' }]);
+  /* The payment method used last in this business comes first: most documents are paid the same way. */
+  const lastKind = (() => { try { const k = localStorage.getItem('tzbooks_lastpay_' + book.id); return PAY_KINDS.includes(k) ? k : 'העברה בנקאית'; } catch { return 'העברה בנקאית'; } })();
+  const [pays, setPays] = useState(() => [{ kind: lastKind, amount: ref && type === '400' ? refOpen : '', date: todayIso(), details: '' }]);
+  /* Less on the screen: details open on request (or when they already hold something). */
+  const [moreCust, setMoreCust] = useState(false);
+  const [payMore, setPayMore] = useState(false);
+  const [showWh, setShowWh] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
   const paySum = r2(pays.reduce((a, p) => a + (Number(p.amount) || 0), 0));
   const [alloc, setAlloc] = useState('');
   const [wh, setWh] = useState('');
@@ -705,6 +712,7 @@ export function DocForm({ book, docs, customers = [], items = [], preset, series
       ...(from ? { fromId: from.id, fromTitle: docTitle(from) } : {}), ...(deposit ? { deposit: true } : {}), ...(type === 'Q' ? { validDays: Number(validDays) || 30 } : {}), ...(seg ? { seg } : {}),
       printCount: 0, createdAt: new Date().toISOString(),
     };
+    try { const k = rec.payments?.[0]?.kind; if (k) localStorage.setItem('tzbooks_lastpay_' + book.id, k); } catch { /* only a convenience */ }
     try { await onIssue(rec); } catch (e) { setErr('ההפקה נכשלה · ' + dbErr(e)); }
     setBusy(false);
   };
@@ -736,6 +744,7 @@ export function DocForm({ book, docs, customers = [], items = [], preset, series
     setQuickQ('');
   };
   const setPay = (i, k, v) => setPays(ps => ps.map((p, j) => j === i ? { ...p, [k]: v } : p));
+  const p0Simple = (p) => !String(p.details || '').trim() && p.date === todayIso();
 
   return (
     <Box title={`${deposit ? 'קבלה על פיקדון' : T.label}${series === 'test' ? ' · ניסיון' : ''}`} onClose={onClose} wide
@@ -755,11 +764,16 @@ export function DocForm({ book, docs, customers = [], items = [], preset, series
           <SearchPick value={cust.name} onType={typeName} onPick={pickCust} options={custOpts} disabled={!!ref} autoFocus={!ref}
                       placeholder="הקלד שם או טלפון…" emptyHint="לקוח חדש: המשך להקליד את השם ומלא את הפרטים למטה"
                       renderSub={o => [o.val.phone, o.val.email, o.val.taxId && 'ח.פ. ' + o.val.taxId, o.val.address].filter(Boolean).join(' · ') || (o.key.startsWith('doc:') ? 'ממסמך קודם' : '')} />
-        </Field>{picked && <div style={{ fontSize: 13, color: 'var(--green)', marginTop: 4 }}>✓ לקוח קיים · הפרטים מולאו</div>}</div>
-        <Field label="ח.פ. / ת.ז."><input dir="ltr" value={cust.taxId || ''} onChange={e => setCust(c => ({ ...c, taxId: e.target.value }))} disabled={!!ref} /></Field>
-        <Field label="כתובת"><input value={cust.address || ''} onChange={e => setCust(c => ({ ...c, address: e.target.value }))} disabled={!!ref} /></Field>
-        <Field label="טלפון"><input dir="ltr" value={cust.phone || ''} onChange={e => setCust(c => ({ ...c, phone: e.target.value }))} /></Field>
-        <Field label="אימייל"><input dir="ltr" value={cust.email || ''} onChange={e => setCust(c => ({ ...c, email: e.target.value }))} /></Field>
+        </Field>{(picked || ref) && !moreCust && <div style={{ fontSize: 13, color: 'var(--green)', marginTop: 4 }}>✓ {ref ? 'הלקוח מהמסמך המקורי' : 'לקוח קיים'}{[cust.phone, cust.email, cust.taxId && 'ח.פ. ' + cust.taxId].filter(Boolean).length ? ' · ' + [cust.phone, cust.email, cust.taxId && 'ח.פ. ' + cust.taxId].filter(Boolean).join(' · ') : ''}{' '}
+          <button className="mg-linkish cust-more" onClick={() => setMoreCust(true)}>עריכת פרטים</button></div>}</div>
+        {/* A customer already known needs nothing more; a new one, phone and email (to send the document); tax id and address on request. */}
+        {(moreCust || !(picked || ref)) && <>
+          {(moreCust || needAlloc) && <Field label="ח.פ. / ת.ז."><input dir="ltr" value={cust.taxId || ''} onChange={e => setCust(c => ({ ...c, taxId: e.target.value }))} disabled={!!ref} /></Field>}
+          {moreCust && <Field label="כתובת"><input value={cust.address || ''} onChange={e => setCust(c => ({ ...c, address: e.target.value }))} disabled={!!ref} /></Field>}
+          <Field label="טלפון"><input dir="ltr" value={cust.phone || ''} onChange={e => setCust(c => ({ ...c, phone: e.target.value }))} /></Field>
+          <Field label="אימייל"><input dir="ltr" value={cust.email || ''} onChange={e => setCust(c => ({ ...c, email: e.target.value }))} /></Field>
+          {!moreCust && <div style={{ alignSelf: 'end' }}><button className="mg-linkish cust-more" onClick={() => setMoreCust(true)}>＋ ח.פ. וכתובת</button></div>}
+        </>}
       </div>
 
       {T.lines && <>
@@ -792,7 +806,15 @@ export function DocForm({ book, docs, customers = [], items = [], preset, series
 
       {T.pay && <>
         <h4 style={{ margin: '16px 0 6px' }}>תשלומים</h4>
-        {pays.map((p, i) => (
+        {/* One payment, the usual case: tap the method, the amount is already there. */}
+        {pays.length === 1 && !payMore && p0Simple(pays[0]) ? <div className="pay-quick">
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+            {PAY_KINDS.map(k => <button key={k} type="button" className={'mg-tab pay-kind' + (pays[0].kind === k ? ' on' : '')} onClick={() => setPay(0, 'kind', k)}>{k}</button>)}</div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap' }}>
+            <div style={{ maxWidth: 180 }}><Field label="סכום"><input inputMode="decimal" value={pays[0].amount} onChange={e => setPay(0, 'amount', e.target.value)} /></Field></div>
+            <button className="mg-linkish pay-more" onClick={() => setPayMore(true)}>{pays[0].kind === 'צ׳ק' ? 'פרטי הצ׳ק' : '＋ תאריך ואסמכתא'}</button>
+          </div>
+        </div> : pays.map((p, i) => (
           <div key={i} style={{ ...grid, gridTemplateColumns: 'repeat(auto-fit,minmax(min(130px,100%),1fr))', marginBottom: 8 }}>
             <Field label="אמצעי"><select value={p.kind} onChange={e => setPay(i, 'kind', e.target.value)}>{PAY_KINDS.map(k => <option key={k}>{k}</option>)}</select></Field>
             <Field label="סכום"><input inputMode="decimal" value={p.amount} onChange={e => setPay(i, 'amount', e.target.value)} /></Field>
@@ -802,10 +824,11 @@ export function DocForm({ book, docs, customers = [], items = [], preset, series
           </div>
         ))}
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <button className="mg-btn ghost sm" onClick={() => setPays(ps => [...ps, { kind: 'מזומן', amount: '', date: todayIso(), details: '' }])}>＋ אמצעי תשלום</button>
+          <button className="mg-btn ghost sm" onClick={() => { setPayMore(true); setPays(ps => [...ps, { kind: 'מזומן', amount: '', date: todayIso(), details: '' }]); }}>＋ אמצעי תשלום נוסף</button>
           <span style={{ fontSize: 14 }}>סה״כ תשלומים: <b>{fmt(paySum)}</b></span>
         </div>
-        <div style={{ marginTop: 10, maxWidth: 260 }}><Field label="ניכוי במקור (אם הלקוח ניכה)"><input inputMode="decimal" value={wh} onChange={e => setWh(e.target.value)} placeholder="0" /></Field></div>
+        {showWh || wh ? <div style={{ marginTop: 10, maxWidth: 260 }}><Field label="ניכוי במקור (אם הלקוח ניכה)"><input inputMode="decimal" value={wh} onChange={e => setWh(e.target.value)} placeholder="0" /></Field></div>
+          : <div style={{ marginTop: 8 }}><button className="mg-linkish" onClick={() => setShowWh(true)}>＋ ניכוי במקור</button></div>}
       </>}
 
       {needAlloc && (
@@ -815,7 +838,8 @@ export function DocForm({ book, docs, customers = [], items = [], preset, series
           <div style={{ marginTop: 8 }}><Field label="מספר הקצאה"><input dir="ltr" value={alloc} onChange={e => setAlloc(e.target.value)} /></Field></div>
         </div>
       )}
-      <div style={{ marginTop: 12 }}><Field label="הערות שיודפסו במסמך"><input value={notes} onChange={e => setNotes(e.target.value)} /></Field></div>
+      {showNotes || notes ? <div style={{ marginTop: 12 }}><Field label="הערות שיודפסו במסמך"><input value={notes} onChange={e => setNotes(e.target.value)} /></Field></div>
+        : <div style={{ marginTop: 10 }}><button className="mg-linkish" onClick={() => setShowNotes(true)}>＋ הערה במסמך</button></div>}
       {cashOver && series === 'test' && <div className="mg-note warn" style={{ marginTop: 12 }}>
         מזומן {fmt(cash)} מעל המותר בעסקה של {fmt(dealValue)} (עד {fmt(cashMax)}). במצב אמיתי המסמך הזה ייחסם.</div>}
       {problems.length > 0 && <div className="mg-note warn" style={{ marginTop: 12 }}>{problems.map((p, i) => <div key={i}>• {p}</div>)}</div>}

@@ -1,9 +1,10 @@
 /* Tizon Finance · customers (split from App.jsx; see core.jsx for what is shared) */
 import React, { useState, useMemo, useEffect } from 'react';
 import { ShowMore, useLimit } from './book.jsx';
-import { Box, COLS, COL_GUESS, CUST_FIELDS, CUST_LABELS, DB, DOC_TYPES, Field, SRC_LABEL, ViewSwitch, archiveAdd, bookCol, bookKey, clean, cloud, custIdents, d10, delBook, digitsOf, docTitle, downloadCSV, fmt, fnCall, grid, heDate, isPaidOrder, loadBook, matchCust, nameToks, normEmail, normName, normPhone, normTax, r2, roleOf, row, splitLine, storeAddCustomer, storeRead, storeUser, storeViaServer, todayIso, uid, withTimeout } from '../core.jsx';
+import { searchNorm, Box, COLS, COL_GUESS, CUST_FIELDS, CUST_LABELS, DB, DOC_TYPES, Field, SRC_LABEL, ViewSwitch, archiveAdd, bookCol, bookKey, clean, cloud, custIdents, d10, delBook, digitsOf, docTitle, downloadCSV, fmt, fnCall, grid, heDate, isPaidOrder, loadBook, matchCust, nameToks, normEmail, normName, normPhone, normTax, r2, roleOf, row, splitLine, storeAddCustomer, storeRead, storeUser, storeViaServer, todayIso, uid, withTimeout } from '../core.jsx';
 import { planItems } from './ledgers.jsx';
 import { importedDoc } from './unified.jsx';
+import { SearchPick, openOf } from './docs.jsx';
 
 /* Customers with an email and little else (most came from the store, which
    asks only for an email at sign-up). What the documents and the store orders
@@ -466,12 +467,14 @@ export function DupFinder({ list, activity, cols, patch, flash, onClose }) {
 }
 
 /* ---------------------------------------------------------- the list */
-export function CustomersTab({ book, data, cols, patch, flash, ro, role = 'owner', onReload, onStoreLogin, onLedger }) {
+export function CustomersTab({ book, data, cols, patch, flash, ro, role = 'owner', onReload, onStoreLogin, onLedger, openReq }) {
   const list = data.customers || [];
   const [q, setQ] = useState('');
   const [src, setSrc] = useState('');
   const [edit, setEdit] = useState(null);
   const [card, setCard] = useState(null);
+  /* A customer picked in the search bar above opens straight on their page. */
+  useEffect(() => { if (!openReq) return; const c = list.find(x => x.id === openReq.id); if (c) setCard(c); }, [openReq?.n]);
   const [imp, setImp] = useState(false);
   const [busy, setBusy] = useState('');
   const [storeCust, setStoreCust] = useState(null);
@@ -604,53 +607,86 @@ export function CustomersTab({ book, data, cols, patch, flash, ro, role = 'owner
       {dups && <DupFinder list={list} activity={activity} cols={cols} patch={patch} flash={flash} onClose={() => setDups(false)} />}
       <ViewSwitch />
       <div data-tour="cust-table" className="mg-tblwrap"><table className="mg-tbl">
-        <thead><tr><th>שם</th><th>ח.פ. / ת.ז.</th><th>טלפון</th><th>אימייל</th><th>עיר</th><th>מקור</th><th>מחזור</th><th>אחרון</th></tr></thead>
+        <thead><tr><th>שם</th><th>טלפון</th><th>אימייל</th><th>מחזור</th><th>אחרון</th></tr></thead>
         <tbody>
           {shown.slice(0, lim).map(c => (
             <tr key={c.id} onClick={() => setCard(c)} style={{ cursor: 'pointer' }}>
-              <td><b>{c.name}</b></td>
-              <td dir="ltr" style={{ textAlign: 'right' }}>{c.taxId || '—'}</td>
+              <td><b>{c.name}</b>{(c.sources || []).includes('store') && <span className="mg-chip ok" style={{ marginInlineStart: 6, fontSize: 11 }}>חנות</span>}</td>
               <td dir="ltr" style={{ textAlign: 'right' }}>{c.phone || '—'}</td>
-              <td>{c.email || '—'}</td><td>{c.city || '—'}</td>
-              <td>{(c.sources || []).map(s => <span key={s} className={'mg-chip' + (s === 'store' ? ' ok' : '')} style={{ marginInlineEnd: 3 }}>{SRC_LABEL[s] || s}</span>)}</td>
+              <td>{c.email || '—'}</td>
               <td>{activity[c.id]?.total ? fmt(activity[c.id].total) : '—'}</td>
               <td>{heDate(activity[c.id]?.last)}</td>
             </tr>
           ))}
-          {!shown.length && <tr><td colSpan={8}><div className="mg-empty">{list.length ? 'אין לקוחות בסינון הזה.' : 'עוד אין לקוחות. אפשר לייבא מ-iCount, לסנכרן מהחנות, או להוסיף ידנית.'}</div></td></tr>}
-          <ShowMore n={lim} total={shown.length} onMore={more} cols={8} />
+          {!shown.length && <tr><td colSpan={5}><div className="mg-empty">{list.length ? 'אין לקוחות בסינון הזה.' : 'עוד אין לקוחות. אפשר לייבא מ-iCount, לסנכרן מהחנות, או להוסיף ידנית.'}</div></td></tr>}
+          <ShowMore n={lim} total={shown.length} onMore={more} cols={5} />
         </tbody>
       </table></div>
       {shown.length > 500 && <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 6 }}>מוצגים 500 הראשונים. חיפוש מצמצם.</div>}
 
       {imp && <CustomerImport list={list} col={cols.customers} flash={flash} onDone={onReload} onClose={() => setImp(false)} />}
       {edit && <CustomerForm rec={edit} onClose={() => setEdit(null)} onSave={async (c) => { if (await saveOne(c)) { setEdit(null); } }} />}
-      {card && (
-        <Box title={card.name} onClose={() => setCard(null)} wide
-             footer={<><button className="mg-btn" onClick={() => { setEdit(card); setCard(null); }}>✎ עריכה</button>
-                       {onLedger && <button className="mg-btn ghost keep" onClick={() => { onLedger(card); setCard(null); }}>📒 כרטסת</button>}
-                       {role === 'owner' && <button className="mg-btn ghost" onClick={() => del(card)}>🗑 מחיקה</button>}
-                       <button className="mg-btn ghost keep" onClick={() => setCard(null)}>סגור</button></>}>
-          <div style={{ ...grid, fontSize: 14 }}>
-            {CUST_FIELDS.filter(k => k !== 'name' && card[k]).map(k => <div key={k}><div style={{ color: 'var(--muted)', fontSize: 12 }}>{CUST_LABELS[k]}</div><b>{card[k]}</b></div>)}
-          </div>
-          <div className="mg-stats" style={{ margin: '14px 0' }}>
-            <div className="mg-stat"><div className="lb">מחזור</div><div className="vl">{fmt(activity[card.id]?.total || 0)}</div></div>
-            <div className="mg-stat"><div className="lb">מסמכים</div><div className="vl">{activity[card.id]?.ds.length || 0}</div></div>
-            {book.tenant && <div className="mg-stat"><div className="lb">הזמנות בחנות</div><div className="vl">{activity[card.id]?.os.length || 0}</div></div>}
-          </div>
-          <div className="mg-tblwrap"><table className="mg-tbl">
-            <thead><tr><th>תאריך</th><th>מה</th><th>סה״כ</th></tr></thead>
-            <tbody>
-              {[...(activity[card.id]?.ds || []).map(d => ({ date: d.date, what: docTitle(d), total: d.type === '330' ? -d.total : d.total })),
-                ...(activity[card.id]?.os || []).map(o => ({ date: d10(o.paidAt) || d10(o.createdIso) || d10(o.createdAt), what: `הזמנה ${o.code || o.id} · ${isPaidOrder(o) ? 'שולמה' : 'לא שולמה'}`, total: Number(o.total) || 0 }))]
-                .sort((a, b) => (b.date || '').localeCompare(a.date || '')).map((x, i) => (
-                  <tr key={i}><td>{heDate(x.date)}</td><td>{x.what}</td><td>{fmt(x.total)}</td></tr>))}
-              {!(activity[card.id]?.ds.length || activity[card.id]?.os.length) && <tr><td colSpan={3}><div className="mg-empty">אין עדיין פעילות.</div></td></tr>}
-            </tbody></table></div>
-        </Box>
-      )}
+      {card && <CustCard card={card} act={activity[card.id]} docs={data.documents || []} book={book} role={role}
+                         onEdit={() => { setEdit(card); setCard(null); }} onLedger={onLedger ? () => { onLedger(card); setCard(null); } : null}
+                         onDel={() => del(card)} onClose={() => setCard(null)} />}
     </>
+  );
+}
+
+/* One search line for customers, as in iCount: name, phone, email or tax id;
+   picking one opens their page. Shown at the top of the business, on every tab. */
+export function CustSearch({ customers, onPick }) {
+  const [q, setQ] = useState('');
+  const opts = useMemo(() => (customers || []).filter(c => c.name || c.email || c.phone).map(c => ({
+    key: c.id, label: realName(c) ? c.name : (c.email || c.phone), c,
+    hay: [searchNorm(c.name), String(c.phone || '').replace(/\D/g, ''), normEmail(c.email), String(c.taxId || '').replace(/\D/g, '')] })), [customers]);
+  return (
+    <div className="cust-search" data-tour="cust-search">
+      <SearchPick value={q} onType={setQ} options={opts} max={10} placeholder="🔍 חיפוש לקוח: שם, טלפון, אימייל או ח.פ."
+                  emptyHint="לא נמצא לקוח כזה" onPick={(o) => { setQ(''); onPick(o.c); }}
+                  renderSub={o => [o.c.phone, realName(o.c) && o.c.email, o.c.taxId && 'ח.פ. ' + o.c.taxId].filter(Boolean).join(' · ')} />
+    </div>
+  );
+}
+
+/* A customer's page, the way iCount shows it: name and balance at the top,
+   phone, WhatsApp and email one tap away, then details / documents / ledger. */
+export function CustCard({ card, act, docs, book, role, onEdit, onLedger, onDel, onClose }) {
+  const [tab, setTab] = useState('info');
+  const ds = act?.ds || [], os = act?.os || [];
+  const bal = r2(ds.filter(d => ['305', '300'].includes(d.type) && !d.cancelled).reduce((a, d) => a + (openOf(d, docs) || 0), 0));
+  const ph = String(card.phone || '').replace(/\D/g, ''), wa = ph ? (ph.startsWith('0') ? '972' + ph.slice(1) : ph) : '';
+  const rows = [...ds.map(d => ({ date: d.date, what: docTitle(d), total: d.type === '330' ? -d.total : d.total })),
+    ...os.map(o => ({ date: d10(o.paidAt) || d10(o.createdIso) || d10(o.createdAt), what: `הזמנה בחנות ${o.code || o.id} · ${isPaidOrder(o) ? 'שולמה' : 'לא שולמה'}`, total: Number(o.total) || 0 }))]
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const info = CUST_FIELDS.filter(k => k !== 'name' && card[k]);
+  return (
+    <Box title={card.name} onClose={onClose} wide
+         footer={<><button className="mg-btn" onClick={onEdit}>✎ עריכה</button>
+                   {role === 'owner' && <button className="mg-btn ghost" onClick={onDel}>🗑 מחיקה</button>}
+                   <button className="mg-btn ghost keep" onClick={onClose}>סגור</button></>}>
+      <div className="cust-head">
+        <span className={'mg-chip' + (bal > 0 ? ' warn' : '')}>יתרה {fmt(bal)}</span>
+        <span className="mg-chip">מחזור {fmt(act?.total || 0)}</span>
+        {act?.last && <span className="mg-chip">אחרון {heDate(act.last)}</span>}
+      </div>
+      {(ph || card.email) && <div className="cust-contact">
+        {ph && <a href={'tel:' + ph} dir="ltr">📞 {card.phone}</a>}
+        {wa && <a href={'https://wa.me/' + wa} target="_blank" rel="noreferrer">💬 וואטסאפ</a>}
+        {card.email && <a href={'mailto:' + card.email} dir="ltr">✉ {card.email}</a>}
+      </div>}
+      <div className="mg-tabs cust-tabs" style={{ margin: '12px 0' }}>
+        {[['info', 'פרטי הלקוח'], ['docs', `מסמכים (${rows.length})`], ...(onLedger ? [['ledger', 'כרטסת']] : [])].map(([k, l]) =>
+          <button key={k} className={'mg-tab sm' + (tab === k ? ' on' : '')} onClick={() => k === 'ledger' ? onLedger() : setTab(k)}>{l}</button>)}
+      </div>
+      {tab === 'info' && (info.length ? <div style={{ ...grid, fontSize: 14 }}>
+        {info.map(k => <div key={k}><div style={{ color: 'var(--muted)', fontSize: 12 }}>{CUST_LABELS[k]}</div><b>{card[k]}</b></div>)}</div>
+        : <div className="mg-empty">אין פרטים נוספים. <button className="mg-linkish" onClick={onEdit}>להוסיף</button></div>)}
+      {tab === 'docs' && <div className="mg-tblwrap"><table className="mg-tbl">
+        <thead><tr><th>תאריך</th><th>מה</th><th>סה״כ</th></tr></thead>
+        <tbody>{rows.map((x, i) => <tr key={i}><td>{heDate(x.date)}</td><td>{x.what}</td><td>{fmt(x.total)}</td></tr>)}
+          {!rows.length && <tr><td colSpan={3}><div className="mg-empty">אין עדיין פעילות.</div></td></tr>}</tbody></table></div>}
+    </Box>
   );
 }
 

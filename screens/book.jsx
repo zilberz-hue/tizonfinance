@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { BankTab, CardReconCard, CollectTab } from './bank.jsx';
 import { Box, COLS, DB, DEALERS, DOC_TYPES, Field, INC_CATS, MONTHS_HE_FULL, MergeBox, PAY_METHODS, REP_KINDS, REP_SEEN, ROLES, SegField, SegSettings, SegmentsTab, TAX_PROFILE_KEY, ViewSwitch, addDaysIso, addMonths, alertsOf, allowedTypes, biStart, bookCol, buildLedger, clean, cloud, custCol, d10, dbErr, digitsOf, docSeries, docTitle, dowOf, downloadCSV, dueOf, fmt, fmtRound, fnCall, grid, heDate, ilHour, isCompanyId, isPaidOrder, logAct, lsGet, lsSet, monthEndIso, monthLabel, monthName, nameToks, needsAlloc, normName, pct, periodLabel, quotaMsg, r2, rateOf, row, segOn, segsOf, thisMonth, todayIso, totals, uid, vatOf, withTimeout } from '../core.jsx';
-import { CustomersTab, ICountLive, icountPull, icountSave, planCustomers, saveCustomers } from './customers.jsx';
+import { CustSearch, CustomersTab, ICountLive, icountPull, icountSave, planCustomers, saveCustomers } from './customers.jsx';
 import { DocsTab, itaPayload, stampOf } from './docs.jsx';
 import { ExpenseForm, ExpenseList, GmailSetup, InboxCard, RecurringCard, SupplierForm, SupplierList, inboxCall, inboxOpen, matchSupplier, recExpense, recurringDue, showBlob } from './expenses.jsx';
 import { ItemsTab, LedgerTab, PayCard, PayForm, PayList } from './ledgers.jsx';
@@ -39,7 +39,8 @@ export function QuickFab({ book, canPay, canExpense, onDoc, onPay, onExpense }) 
 /* ============================================================ business settings */
 /* Everything a business is set up with, in one place: what is ready (✓),
    what is missing, and the button that sets it up right there. */
-export function SetRow({ icon, title, ok, status, children, onOpen, open }) {
+export function SetRow({ icon, title, ok, status, children, onOpen, open, hidden }) {
+  if (hidden) return null;
   return (
     <div className="mg-card bset-row" style={{ padding: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }} onClick={onOpen}>
@@ -222,6 +223,9 @@ export function BookSettings({ book, data, cols, flash, server, user, payOk, rol
   const rate = rateOf(book);
   const owner = role === 'owner';
   const series = docSeries(book);
+  /* The rows needed day to day first; the rest under "מתקדם" (a row asked for from elsewhere still opens). */
+  const [adv, setAdv] = useState(false);
+  const A = (k) => !adv && open !== k;
   return (
     <div data-tour="bset" style={{ display: 'grid', gap: 10 }}>
       <SetRow icon="🏢" title="פרטי העסק" ok={digitsOf(book.taxId).length === 9} open={open === 'biz'} onOpen={() => tog('biz')}
@@ -234,7 +238,7 @@ export function BookSettings({ book, data, cols, flash, server, user, payOk, rol
         {owner && <button className="mg-btn sm" style={{ marginTop: 8 }} onClick={onEditBook}>✎ עריכת פרטי העסק, מצב המסמכים והמספור</button>}
       </SetRow>
 
-      {owner && <SetRow icon="🧩" title="שילוב עסקים ותחומי פעילות" ok={segOn(book) ? true : siblings.length ? false : null} open={open === 'segs'} onOpen={() => tog('segs')}
+      {owner && <SetRow icon="🧩" title="שילוב עסקים ותחומי פעילות" ok={segOn(book) ? true : siblings.length ? false : null} open={open === 'segs'} onOpen={() => tog('segs')} hidden={A('segs')}
               status={segOn(book) ? segsOf(book).join(' · ') : siblings.length ? `יש עוד עסק עם אותו מספר עוסק (${siblings.map(x => x.book.name).join(', ')}): כדאי לאחד ולחלק לתחומים` : 'עסק אחד, בלי חלוקה לתחומים'}>
         <SegSettings book={book} flash={flash} data={data} siblings={siblings} onMerge={onMerge} /></SetRow>}
 
@@ -252,7 +256,7 @@ export function BookSettings({ book, data, cols, flash, server, user, payOk, rol
         {owner ? <ICountLive book={book} data={data} cols={cols} flash={flash} onDone={onReload} onLog={onLog} server={server} /> : <div className="mg-note">רק בעלי העסק מגדירים את החיבור.</div>}
       </SetRow>
 
-      <SetRow icon="📥" title="חשבוניות ספקים מ-Gmail" ok={inbox ? !!inbox.keyed : null} open={open === 'gmail'} onOpen={() => tog('gmail')}
+      <SetRow icon="📥" title="חשבוניות ספקים מ-Gmail" ok={inbox ? !!inbox.keyed : null} open={open === 'gmail'} onOpen={() => tog('gmail')} hidden={A('gmail')}
               status={inbox?.keyed ? `פעיל${inbox.lastAt ? ` · אחרונה התקבלה ${new Date(inbox.lastAt).toLocaleDateString('he-IL')}` : ' · עוד לא התקבלה חשבונית'}${inbox.items?.length ? ` · ${inbox.items.length} ממתינות` : ''}` : 'חשבוניות שמגיעות למייל נכנסות לבד להוצאות'}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {owner && <button className="mg-btn sm" onClick={() => setGmail(true)}>{inbox?.keyed ? '⚙ הסקריפט והמפתח' : 'חבר את Gmail'}</button>}
@@ -261,7 +265,7 @@ export function BookSettings({ book, data, cols, flash, server, user, payOk, rol
         {gmail && <GmailSetup book={book} flash={flash} onClose={() => { setGmail(false); inboxCall('inbox-list', book.id).then(setInbox).catch(() => {}); }} />}
       </SetRow>
 
-      <SetRow icon="✍" title="חתימה דיגיטלית" ok={server ? !!server.sign : null} open={open === 'sign'} onOpen={() => tog('sign')}
+      <SetRow icon="✍" title="חתימה דיגיטלית" ok={server ? !!server.sign : null} open={open === 'sign'} onOpen={() => tog('sign')} hidden={A('sign')}
               status={server?.sign && server.cert ? `${server.cert.self ? 'תעודה עצמית · ' : ''}${server.cert.name} · בתוקף עד ${heDate(String(server.cert.expires).slice(0, 10))}` : 'בלעדיה אי אפשר לשלוח חשבונית במייל כמסמך מקור'}>
         {owner && cloud && server ? <><CertUpload server={server} flash={flash} onDone={onServer} book={book} />
           {!server.sign && <div className="mg-note" style={{ marginTop: 10, fontSize: 14, lineHeight: 1.7 }}>מזמינים תעודה <b>כקובץ</b> (‎.pfx / .p12) מגורם מאשר: <a href="https://www.comsign.co.il" target="_blank" rel="noreferrer">קומסיין</a> או <a href="https://www.personalid.co.il" target="_blank" rel="noreferrer">פרסונל איי.די</a>. אחר כך מעלים אותה כאן עם הסיסמה שלה.</div>}</>
@@ -274,7 +278,7 @@ export function BookSettings({ book, data, cols, flash, server, user, payOk, rol
         <ReportSettings book={book} owner={owner} flash={flash} server={server} />
       </SetRow>
 
-      <SetRow icon="🛒" title="החנות" ok={book.tenant ? !(data.storeErr || data.storeLogin) : null} open={open === 'store'} onOpen={() => tog('store')}
+      <SetRow icon="🛒" title="החנות" ok={book.tenant ? !(data.storeErr || data.storeLogin) : null} open={open === 'store'} onOpen={() => tog('store')} hidden={A('store')}
               status={book.tenant ? (data.storeErr ? 'שגיאה בקריאת החנות' : data.storeLogin ? 'מקושר, צריך להתחבר' : `מקושר לחנות ${book.tenant}${data.storeAt ? ` · ${(data.orders || []).length} הזמנות` : ''}`) : 'לא מקושר לחנות'}>
         <div style={{ fontSize: 14, marginBottom: 8 }}>{book.tenant ? 'הזמנות שולמו בחנות נספרות כהכנסה, ולקוחות החנות מתמזגים ללקוחות.' : 'קישור לחנות נעשה בפרטי העסק (מזהה החנות).'}</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -284,7 +288,7 @@ export function BookSettings({ book, data, cols, flash, server, user, payOk, rol
         </div>
       </SetRow>
 
-      <SetRow icon="🏛" title="רשות המסים · מספרי הקצאה" ok={server?.ita?.configured ? null : false} open={open === 'ita'} onOpen={() => tog('ita')}
+      <SetRow icon="🏛" title="רשות המסים · מספרי הקצאה" ok={server?.ita?.configured ? null : false} open={open === 'ita'} onOpen={() => tog('ita')} hidden={A('ita')}
               status={server?.ita?.configured ? 'חיבור לבקשת מספרי הקצאה אוטומטית' : 'לא מוגדר בשרת · אפשר להזין מספר הקצאה ידנית'}>
         {owner && <ItaCard server={server} books={[book]} user={user} flash={flash} />}
         <button className="mg-btn ghost sm" style={{ marginTop: 8 }} onClick={() => onGo('tax')}>לשונית רשות המסים (מבנה אחיד, רישום תוכנה)</button>
@@ -304,16 +308,17 @@ export function BookSettings({ book, data, cols, flash, server, user, payOk, rol
         <button className="mg-btn sm" onClick={() => onGo('expenses')}>לניהול ההוצאות הקבועות</button>
       </SetRow>
 
-      <SetRow icon="👥" title="משתמשים והרשאות" ok={null} open={open === 'users'} onOpen={() => tog('users')}
+      <SetRow icon="👥" title="משתמשים והרשאות" ok={null} open={open === 'users'} onOpen={() => tog('users')} hidden={A('users')}
               status={`בעלים: ${(book.owners || []).length} · מפיקי מסמכים: ${(book.clerks || []).length} · צפייה (רו״ח): ${(book.viewers || []).length}`}>
         <div style={{ fontSize: 14, marginBottom: 8 }}>למשל: לתת לששון גישת צפייה, או לעובדת הרשאה להפיק מסמכים בלבד.</div>
         <button className="mg-btn sm" onClick={() => onGlobal('users')}>למסך המשתמשים</button>
       </SetRow>
 
-      <SetRow icon="☁️" title="גיבוי, ענן, קוד נעילה וארכיון" ok={!!cloud} open={open === 'cloud'} onOpen={() => tog('cloud')}
+      <SetRow icon="☁️" title="גיבוי, ענן, קוד נעילה וארכיון" ok={!!cloud} open={open === 'cloud'} onOpen={() => tog('cloud')} hidden={A('cloud')}
               status={cloud ? 'מחובר לענן · גיבוי שבועי וארכיון חודשי במייל' : 'עובד במכשיר בלבד'}>
         <button className="mg-btn sm" onClick={() => onGlobal('settings')}>למסך גיבוי וענן</button>
       </SetRow>
+      <button className="mg-btn ghost adv-tog" style={{ justifySelf: 'start' }} onClick={() => setAdv(!adv)}>{adv ? '▴ הסתר הגדרות מתקדמות' : '▾ הגדרות מתקדמות (חנות, חתימה, רשות המסים, משתמשים, גיבוי ועוד)'}</button>
     </div>
   );
 }
@@ -357,7 +362,12 @@ export function BookView({ book, data, patch, flash, onReload, onEditBook, onDel
   const [unBusy, setUnBusy] = useState('');
   const clerk = role === 'clerk';
   const [sub, setSub] = useState(clerk ? 'docs' : 'dash');
+  const [simple, setSimple0] = useState(() => { try { return localStorage.getItem('tzbooks_simple') !== '0'; } catch { return true; } });
+  const setSimple = (v) => { setSimple0(v); try { localStorage.setItem('tzbooks_simple', v ? '1' : '0'); } catch { /* this device only */ } };
+  /* In simple mode a tab reopens on the screen last used inside it. */
+  const lastIn = useRef({});
   const [ledgerPick, setLedgerPick] = useState(null);
+  const [custReq, setCustReq] = useState(null);
   const [report, setReport] = useState(null);
   const [quickDoc, setQuickDoc] = useState(null);
   /* Fixed expenses due by today are recorded (owners only; each month's id is fixed, so never twice). */
@@ -589,6 +599,15 @@ export function BookView({ book, data, patch, flash, onReload, onEditBook, onDel
   const SUBS = [['dash', 'סקירה'], ['docs', 'מסמכים'], ...(ro ? [] : [['paypages', '💳 סליקה' + ((data.payreqs || []).filter(p => p.status === 'open').length ? ` (${(data.payreqs || []).filter(p => p.status === 'open').length})` : '')]]), ...(clerk ? [] : [['collect', '📬 גבייה']]), ['customers', 'לקוחות'], ['items', 'פריטים'], ['income', 'הכנסות'], ['expenses', 'הוצאות'], ['suppliers', 'ספקים'], ['ledger', 'כרטסת'],
     ['bank', 'בנק' + (alerts.unmatched ? ` (${alerts.unmatched})` : '')], ['vat', 'מע״מ'], ...(role === 'owner' ? [['pay', 'לתשלום']] : []), ['pnl', 'רווח והפסד'], ['segs', '🧩 תחומים'], ['tax', 'רשות המסים'], ['export', 'ייצוא'], ...(ro ? [] : [['import', 'ייבוא']])]
     .filter(([k]) => !clerk || ['docs', 'paypages', 'customers', 'items'].includes(k));
+  /* Simple mode (the default): five tabs, each holding the screens that belong
+     to it as a row of small tabs. Nothing is removed; "כל הלשוניות" brings the
+     full list back. */
+  const SIMPLE = [['home', '🏠 בית', ['dash']], ['work', '🧾 מסמכים', ['docs', 'paypages', 'collect']], ['people', '👥 לקוחות', ['customers', 'items']],
+    ['out', '💸 הוצאות', ['expenses', 'suppliers', 'bank']], ['rep', '📊 דוחות', ['pnl', 'vat', 'pay', 'income', 'ledger', 'segs', 'tax', 'export', 'import']]]
+    .map(([k, l, subs]) => [k, l, subs.filter(x => SUBS.some(([y]) => y === x))]).filter(g => g[2].length);
+  const label = Object.fromEntries(SUBS);
+  const group = SIMPLE.find(g => g[2].includes(sub));
+  if (group) lastIn.current[group[0]] = sub;
 
   return (
     <div className={ro ? 'ro' : ''}>
@@ -615,6 +634,7 @@ export function BookView({ book, data, patch, flash, onReload, onEditBook, onDel
         {role !== 'owner' && <span className="mg-chip" style={{ background: 'rgba(255,255,255,.2)', color: '#fff' }}>{ROLES[role]}</span>}
       </div>
 
+      <CustSearch customers={data.customers} onPick={(c) => { setCustReq({ id: c.id, n: Date.now() }); setSub('customers'); }} />
       {(data.histPending || data.storePending) && <div className="mg-note" style={{ marginBottom: 12, fontSize: '.92em' }}>
         ⏳ טוען ברקע {[data.histPending && 'היסטוריית מסמכים', data.storePending && 'הזמנות מהחנות'].filter(Boolean).join(' ו')}… אפשר לעבוד בינתיים.</div>}
       {data.storeLogin && <div className="mg-note warn" style={{ marginBottom: 12 }}>
@@ -634,14 +654,20 @@ export function BookView({ book, data, patch, flash, onReload, onEditBook, onDel
       {report && <ReportModal book={book} ledger={ledger} start={report} onClose={() => setReport(null)} />}
       {/* On a computer the tabs stand as a side bar, grouped; on phones and tablets they scroll across the top. */}
       <div className="book-body">
-      <nav data-tour="book-tabs" className="mg-tabs book-tabs" style={{ marginBottom: 16 }} aria-label="לשוניות העסק">
-        {SUBS.map(([k, l], i) => { const g = TAB_GROUP[k], pg = i ? TAB_GROUP[SUBS[i - 1][0]] : null; return (
+      <nav data-tour="book-tabs" className={'mg-tabs book-tabs' + (simple ? ' simple' : '')} style={{ marginBottom: 16 }} aria-label="לשוניות העסק">
+        {simple ? SIMPLE.map(([k, l, subs]) => {
+          const n = subs.reduce((a, x) => a + (Number(String(label[x]).match(/\((\d+)\)/)?.[1]) || 0), 0);
+          return <button key={k} className={'mg-tab grp-tab' + (group?.[0] === k ? ' on' : '')} onClick={() => setSub(group?.[0] === k ? sub : (lastIn.current[k] || subs[0]))}>{l}{n ? ` (${n})` : ''}</button>; })
+        : SUBS.map(([k, l], i) => { const g = TAB_GROUP[k], pg = i ? TAB_GROUP[SUBS[i - 1][0]] : null; return (
           <React.Fragment key={k}>
             {g && g !== pg && <div className="tab-group">{g}</div>}
             <button className={'mg-tab' + (sub === k ? ' on' : '')} onClick={() => setSub(k)}>{l}</button>
           </React.Fragment>); })}
+        <button className="mg-linkish tab-mode" onClick={() => setSimple(!simple)}>{simple ? '☰ כל הלשוניות' : '◻ מצב פשוט'}</button>
       </nav>
       <div className="book-main">
+      {simple && group && group[2].length > 1 && <div className="mg-tabs sub-tabs" style={{ marginBottom: 14 }}>
+        {group[2].map(k => <button key={k} className={'mg-tab sm' + (sub === k ? ' on' : '')} onClick={() => setSub(k)}>{label[k]}</button>)}</div>}
 
       {sub === 'dash' && <Dash totals={tot} rate={rate} alerts={alerts} onSub={setSub} linked={!!book.tenant}
                                payNote={role === 'owner' && Number(todayIso().slice(8, 10)) <= 20 ? (() => {
@@ -704,7 +730,7 @@ export function BookView({ book, data, patch, flash, onReload, onEditBook, onDel
                                   icount={role === 'owner' && cloud && server && (book.icountAuto || book.icountSyncAt || data.documents?.some(d => d.source === 'icount-api')) ? { ...ic, err: ic.err || (!ic.msg && book.icountErr) || '', sync: () => icSync(true) } : null} />}
       {sub === 'ledger' && <LedgerTab book={book} data={data} ledger={ledger} pick={ledgerPick} />}
       {sub === 'items' && <ItemsTab book={book} data={data} cols={cols} patch={patch} flash={flash} ro={ro} role={role} />}
-      {sub === 'customers' && <CustomersTab book={book} data={data} cols={cols} patch={patch} flash={flash} ro={ro} role={role}
+      {sub === 'customers' && <CustomersTab book={book} data={data} cols={cols} patch={patch} flash={flash} ro={ro} role={role} openReq={custReq}
                                             onLedger={clerk ? null : (c) => { setLedgerPick({ kind: 'cust', id: c.id, n: Date.now() }); setSub('ledger'); }}
                                             onReload={onReload} onStoreLogin={onStoreLogin} />}
       {sub === 'tax' && <TaxTab book={book} docs={data.documents || []} log={data.log || []} ro={ro} onLog={log} flash={flash} ledger={ledger} items={data.items || []} />}

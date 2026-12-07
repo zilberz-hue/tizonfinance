@@ -35,7 +35,7 @@ import { HelpView, SettingsView, UsersView } from './lazy.jsx';
 import { BookForm, StoreLogin, TourOverlay, Welcome, WhatsNew, tourSteps } from './screens/shell.jsx';
 import { makeArchive } from './screens/unified.jsx';
 
-export const VERSION = '1.50.1';
+export const VERSION = '1.51.0';
 
 export const BUILD_DATE = '30.09.26';
 
@@ -1564,7 +1564,17 @@ tr.grp td .grp-t{float:left;direction:ltr}
   .book-tabs .mg-tab.on{background:var(--gold);color:#fff}
   .tab-group{display:block;font-size:12px;color:var(--muted);font-weight:800;padding:12px 12px 4px;letter-spacing:.02em;border-top:1px solid #f0ebe0;margin-top:6px}
   .book-main{min-width:0}
+  .book-tabs.simple .mg-tab{font-size:16.5px;padding:12px 14px;font-weight:700}
+  .book-tabs .tab-mode{margin-top:10px;padding:8px 12px;text-align:right;font-size:13px}
 }
+/* Simple mode: the screens inside a tab, as a row of small tabs; a payment method is one tap. */
+.sub-tabs .mg-tab{padding:6px 13px;font-size:14.5px}
+.book-tabs .tab-mode{font-size:13px;color:var(--muted);white-space:nowrap;flex-shrink:0}
+.pay-quick .mg-tab{padding:8px 14px;font-size:15px}
+.cust-head{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.cust-head .mg-chip{font-size:14px;padding:4px 10px}
+.cust-contact{display:flex;gap:16px;flex-wrap:wrap;font-size:15px}.cust-contact a{color:var(--green);text-decoration:none;font-weight:600}
+.cust-tabs .mg-tab{padding:6px 14px;font-size:14.5px}
+.cust-search{margin:-4px 0 14px;max-width:560px}.cust-search input{font-size:16px;padding:11px 14px;border-radius:12px}
 
 /* The side bar, compact: a small logo, icons, and a fold to a narrow strip (computers). */
 .brand{display:flex !important;align-items:center;gap:8px;text-align:right !important;padding:2px 6px 10px !important}
@@ -1732,6 +1742,7 @@ export const verCmp = (a, b) => {
 };
 
 export const CHANGES = [
+  { v: '1.51.0', date: '07.12.26', items: ['◻ מצב פשוט: 5 לשוניות במקום 18. 🏠 בית, 🧾 מסמכים (כולל סליקה וגבייה), 👥 לקוחות (כולל פריטים), 💸 הוצאות (כולל ספקים ובנק), 📊 דוחות (מע״מ, רווח והפסד, כרטסת, ייצוא ועוד). בתוך כל לשונית יש שורת לשוניות קטנות. שום דבר לא נמחק, ו"☰ כל הלשוניות" מחזיר את הרשימה המלאה.', 'הפקת מסמך מהירה יותר: ללקוח קיים לא מוצגים שדות בכלל; ללקוח חדש רק טלפון ואימייל (ח.פ. וכתובת בלחיצה). אמצעי התשלום בלחיצה אחת, והתוכנה זוכרת את האחרון. ניכוי במקור והערה נפתחים רק כשצריך.', 'הגדרות: רק 6 השורות של היום-יום. השאר תחת "הגדרות מתקדמות".', 'כרטיס לקוח כמו ב-iCount: שם, יתרה ומחזור למעלה; טלפון, וואטסאפ ואימייל בלחיצה; לשוניות פרטי הלקוח, מסמכים וכרטסת. רשימת הלקוחות מצומצמת לשם, טלפון, אימייל, מחזור ופעילות אחרונה.', '🔍 שורת חיפוש לקוח בראש כל עסק, כמו ב-iCount: מקלידים שם, טלפון, אימייל או ח.פ., ובחירה פותחת מיד את כרטיס הלקוח.'] },
   { v: '1.50.1', date: '06.12.26', items: ['🌙 המשיכה האוטומטית מ-iCount עברה ל-21:30 בערב, מהיום.'] },
   { v: '1.50.0', date: '06.12.26', items: ['🧹 השלמת פרטי לקוחות (לקוחות ← השלמת פרטים): לכל לקוח שיש לו רק אימייל, התוכנה מחפשת את אותו אימייל בכל המסמכים ובהזמנות החנות, ומשלימה שם, טלפון, ח.פ. וכתובת. רק שדות ריקים מתמלאים.', 'מי שכבר רשום פעם נוספת עם שם מופנה לאיתור הכפילויות. מי שקנה ואין לו פרטים בשום מקום מקבל רשימה לייצוא, כדי לפנות אליו.', 'מי שרק נרשם בחנות ולא קנה אפשר להסתיר מהרשימה, בלי למחוק. ברגע שיקנה הוא יופיע שוב לבד.'] },
   { v: '1.49.0', date: '05.12.26', items: ['🌙 משיכה אוטומטית מ-iCount כל ערב ב-23:00: השרת מושך לבד את המסמכים של 7 הימים האחרונים ומוסיף רק את החדשים, גם כשהתוכנה סגורה. ב-iCount לא משתנה דבר. פועל לכל עסק שמחובר ל-iCount; אפשר לכבות בהגדרות העסק ← iCount.', 'בפתיחה הראשונה אחרי המשיכה רואים כמה מסמכים נכנסו בערב, והלקוחות החדשים מהם מצטרפים לרשימת הלקוחות.', 'אם המשיכה הלילית נכשלה (למשל מפתח iCount שפג), ההודעה מופיעה בהגדרות iCount.'] },
