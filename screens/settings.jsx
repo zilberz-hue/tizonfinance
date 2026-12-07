@@ -178,7 +178,7 @@ export function SettingsView({ user, flash, onRestored, books, onStoreLogin, onS
   return (
     <>
       <div className="mg-h" style={{ '--h1': '#8a6331', '--h2': '#c4a36e' }}>
-        <div><h2>גיבוי וענן</h2><div className="sub">גרסה {VERSION} · {cloud ? `מחובר לענן · ${cloud.cfg.projectId}` : 'הנתונים נשמרים במחשב הזה'}</div></div>
+        <div><h2>⚙️ הגדרות</h2><div className="sub">גרסה {VERSION} · {cloud ? `מחובר לענן · ${cloud.cfg.projectId}` : 'הנתונים נשמרים במחשב הזה'}</div></div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(320px,100%),1fr))', gap: 16 }}>

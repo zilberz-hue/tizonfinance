@@ -100,7 +100,7 @@ export function ExportTab({ book, data, ledger, flash, onLog, onSub, user }) {
       </div>
       <div data-tour="exp-backup" className="mg-card exp-card">
         <div className="exp-ic">💾</div><h3>גיבוי מלא של העסק</h3>
-        <p>כל הרשומות של העסק, בלי קשר לתקופה, בקובץ JSON שאפשר לשחזר ממנו (גיבוי וענן ← שחזור).</p>
+        <p>כל הרשומות של העסק, בלי קשר לתקופה, בקובץ JSON שאפשר לשחזר ממנו (הגדרות ← שחזור).</p>
         <button className="mg-btn ghost keep" disabled={!!busy} onClick={backup}>{busy === 'json' ? 'מכין…' : '⬇ הורד גיבוי'}</button>
       </div>
     </div>

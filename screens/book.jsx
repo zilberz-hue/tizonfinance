@@ -317,7 +317,7 @@ export function BookSettings({ book, data, cols, flash, server, user, payOk, rol
 
       <SetRow icon="☁️" title="גיבוי, ענן, קוד נעילה וארכיון" ok={!!cloud} open={open === 'cloud'} onOpen={() => tog('cloud')} hidden={A('cloud')}
               status={cloud ? 'מחובר לענן · גיבוי שבועי וארכיון חודשי במייל' : 'עובד במכשיר בלבד'}>
-        <button className="mg-btn sm" onClick={() => onGlobal('settings')}>למסך גיבוי וענן</button>
+        <button className="mg-btn sm" onClick={() => onGlobal('settings')}>למסך ההגדרות</button>
       </SetRow>
       <button className="mg-btn ghost adv-tog" style={{ justifySelf: 'start' }} onClick={() => setAdv(!adv)}>{adv ? '▴ הסתר הגדרות מתקדמות' : '▾ הגדרות מתקדמות (חנות, חתימה, רשות המסים, משתמשים, גיבוי ועוד)'}</button>
     </div>
@@ -358,7 +358,7 @@ export function PayPagesTab({ book, data, payOk, server, role, ro, flash, onCrea
   );
 }
 
-export function BookView({ book, data, patch, flash, onReload, onEditBook, onDeleteBook, onStoreLogin, server, ro, role = 'owner', onTab, tabReq, onTabDone, siblings = [], onLoadSiblings, user, onGlobal, onServer, onOpenBook, onUnmerge, mergedName }) {
+export function BookView({ mergedHere = [], book, data, patch, flash, onReload, onEditBook, onDeleteBook, onStoreLogin, server, ro, role = 'owner', onTab, tabReq, onTabDone, siblings = [], onLoadSiblings, user, onGlobal, onServer, onOpenBook, onUnmerge, mergedName }) {
   const [merge, setMerge] = useState(null);
   const [unBusy, setUnBusy] = useState('');
   const clerk = role === 'clerk';
@@ -369,6 +369,7 @@ export function BookView({ book, data, patch, flash, onReload, onEditBook, onDel
   const lastIn = useRef({});
   const [ledgerPick, setLedgerPick] = useState(null);
   const [custReq, setCustReq] = useState(null);
+  const [combineLater, setCombineLater] = useState(() => { try { return sessionStorage.getItem('tzbooks_combine_later_' + book.id) === '1'; } catch { return false; } });
   const [report, setReport] = useState(null);
   const [quickDoc, setQuickDoc] = useState(null);
   /* Fixed expenses due by today are recorded (owners only; each month's id is fixed, so never twice). */
@@ -460,7 +461,7 @@ export function BookView({ book, data, patch, flash, onReload, onEditBook, onDel
       const why = typeof r.message === 'string' ? r.message : (r.message?.errors || []).map(e => `${e.code} ${e.message}`).join(', ');
       flash('רשות המסים לא אישרה · ' + (why || 'ללא פירוט'));
     } catch (e) {
-      flash(e.message === 'ita-not-connected' ? 'העסק לא מחובר לרשות המסים (גיבוי וענן ← מספרי הקצאה)'
+      flash(e.message === 'ita-not-connected' ? 'העסק לא מחובר לרשות המסים (הגדרות ← מספרי הקצאה)'
           : e.message === 'ita-expired' ? 'החיבור לרשות המסים פג. צריך להתחבר מחדש (פעם בשלושה חודשים)' : 'בקשת מספר ההקצאה נכשלה · ' + e.message);
     }
     return false;
@@ -622,7 +623,8 @@ export function BookView({ book, data, patch, flash, onReload, onEditBook, onDel
       <div data-tour="book-head" className="mg-h" style={{ '--h1': book.color || '#8a6331', '--h2': '#c4a36e' }}>
         <div><h2>{book.name}</h2>
           <div className="sub">{DEALERS[book.dealerType]}{book.taxId ? ' · ' + book.taxId : ''}{rate > 0 ? ` · מע״מ ${rate}%` : ''}
-            {book.tenant ? ` · מקושר לחנות ${book.tenant}` : ''}</div></div>
+            {book.tenant ? ` · מקושר לחנות ${book.tenant}` : ''}
+            {mergedHere.map(m => <button key={m.id} className="merged-chip" title="פתח (שם אפשר גם לבטל את השילוב)" onClick={() => onOpenBook?.(m.id)}>🛒 כולל את "{m.name}"</button>)}</div></div>
         {!ro && allowedTypes(book).length > 0 && <button data-tour="quick-doc" className="mg-btn hdr-act" style={{ background: '#fff', color: 'var(--green)', fontWeight: 700 }}
           onClick={() => openDoc()}>🧾 {DOC_TYPES[allowedTypes(book)[0]].label}</button>}
         {role === 'owner' && <>
@@ -639,7 +641,7 @@ export function BookView({ book, data, patch, flash, onReload, onEditBook, onDel
       {(data.histPending || data.storePending) && <div className="mg-note" style={{ marginBottom: 12, fontSize: '.92em' }}>
         ⏳ טוען ברקע {[data.histPending && 'היסטוריית מסמכים', data.storePending && 'הזמנות מהחנות'].filter(Boolean).join(' ו')}… אפשר לעבוד בינתיים.</div>}
       {data.storeLogin && <div className="mg-note warn" style={{ marginBottom: 12 }}>
-        העסק מקושר לחנות <b dir="ltr">{book.tenant}</b>. כדי למשוך ממנה את ההזמנות צריך להתחבר אליה במכשיר הזה, או פעם אחת לכל המכשירים (גיבוי וענן ← חיבור לחנות ← חיבור קבוע).{' '}
+        העסק מקושר לחנות <b dir="ltr">{book.tenant}</b>. כדי למשוך ממנה את ההזמנות צריך להתחבר אליה במכשיר הזה, או פעם אחת לכל המכשירים (הגדרות ← חיבור לחנות ← חיבור קבוע).{' '}
         <button className="mg-btn sm" onClick={onStoreLogin}>התחבר לחנות</button></div>}
       {data.storeErr && <div className="mg-note bad" style={{ marginBottom: 12 }}>{data.storeErr}{' '}
         <button className="mg-linkish" onClick={onStoreLogin}>התחבר עם משתמש אחר</button></div>}
@@ -653,6 +655,20 @@ export function BookView({ book, data, patch, flash, onReload, onEditBook, onDel
         <button className="mg-linkish" onClick={onReload}>נסה שוב</button></div>}
 
       {report && <ReportModal book={book} ledger={ledger} start={report} onClose={() => setReport(null)} />}
+      {/* Same tax id, still two businesses: one business is the right shape (as in iCount), with the store's sales marked 🛒.
+          Offered in the main business (not the store's), until done or put off. */}
+      {role === 'owner' && !book.mergedInto && siblings.length > 0 && !combineLater && (() => {
+        const isStore = (b) => /חנות|store|shop/i.test(b.name || '');
+        if (isStore(book) && siblings.some(x => !isStore(x.book))) { const main = siblings.find(x => !isStore(x.book)).book;
+          return <div className="mg-note warn combine-hint" style={{ marginBottom: 12 }}>🔗 <b>"{book.name}" ו"{main.name}" הם אותו עוסק.</b> כדי שיהיו עסק אחד, פותחים את "{main.name}" ומשלבים לתוכו את החנות.{' '}
+            {onOpenBook && <button className="mg-btn sm" onClick={() => onOpenBook(main.id)}>פתח את "{main.name}"</button>}</div>; }
+        return <div className="mg-note warn combine-hint" style={{ marginBottom: 12 }}>
+          🔗 <b>{siblings.map(x => `"${x.book.name}"`).join(', ')} — אותו עוסק כמו "{book.name}".</b> לשלב לעסק אחד? הכול יופיע כאן, וכל הכנסה מהחנות תסומן <b>🛒 חנות</b>. בלי העתקות, ואפשר לבטל.
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+            {siblings.map(x => <button key={x.book.id} className="mg-btn sm combine-go" onClick={() => { onLoadSiblings?.(); setMerge({ ...x, simple: true }); }}>🔗 שלב את "{x.book.name}" לכאן</button>)}
+            <button className="mg-linkish" onClick={() => { setCombineLater(true); try { sessionStorage.setItem('tzbooks_combine_later_' + book.id, '1'); } catch {} }}>לא עכשיו</button>
+          </div></div>;
+      })()}
       {/* On a computer the tabs stand as a side bar, grouped; on phones and tablets they scroll across the top. */}
       <div className="book-body">
       <nav data-tour="book-tabs" className={'mg-tabs book-tabs' + (simple ? ' simple' : '')} style={{ marginBottom: 16 }} aria-label="לשוניות העסק">

@@ -35,7 +35,7 @@ import { HelpView, SettingsView, UsersView } from './lazy.jsx';
 import { BookForm, StoreLogin, TourOverlay, Welcome, WhatsNew, tourSteps } from './screens/shell.jsx';
 import { makeArchive } from './screens/unified.jsx';
 
-export const VERSION = '1.53.5';
+export const VERSION = '1.53.6';
 
 export const BUILD_DATE = '30.09.26';
 
@@ -1577,6 +1577,7 @@ tr.grp td .grp-t{float:left;direction:ltr}
 .cust-docs tr.sel td{background:#f6efe1}
 .all-tbl td.go,.all-stats .mg-stat.go{cursor:pointer}.all-tbl td.go:hover{background:#f6efe1;text-decoration:underline}
 .all-stats .mg-stat.go:hover{box-shadow:0 0 0 2px var(--gold)}.all-tbl.flash{box-shadow:0 0 0 3px var(--gold);transition:box-shadow .3s}
+.merged-chip{margin-inline-start:8px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.15);color:#fff;border-radius:999px;padding:1px 10px;font-size:12.5px;cursor:pointer;font-family:inherit}
 .menu-row{display:flex;align-items:center;cursor:grab;touch-action:none;user-select:none}.menu-row.drag{cursor:grabbing;background:#f6efe1;box-shadow:0 2px 10px rgba(0,0,0,.15);position:relative;z-index:2}
 .menu-row .grip{color:var(--muted);margin-inline-end:4px;font-size:15px}.menu-row.off{opacity:.45}
 .menu-ctl{margin-inline-start:auto;display:flex;gap:2px}.menu-ctl button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 6px;cursor:pointer;font-size:12px}
@@ -1761,6 +1762,7 @@ export const verCmp = (a, b) => {
 };
 
 export const CHANGES = [
+  { v: '1.53.6', date: '07.12.26', items: ['🔗 כשיש שני עסקים עם אותו מספר עוסק (למשל הקליניקה והחנות), מופיעה בראש העסק הצעה לשלב אותם לעסק אחד בלחיצה: הכול במקום אחד, וכל הכנסה מהחנות מסומנת 🛒 חנות. אפשר לבטל.', 'אחרי השילוב העסק שמשולב לא מופיע יותר בתפריט. בראש העסק הראשי כתוב "🛒 כולל את החנות", ולחיצה עליו פותחת את החנות, ושם אפשר גם לבטל את השילוב.', 'מסך ההגדרות נקרא עכשיו גם בכותרת ⚙️ הגדרות.'] },
   { v: '1.53.5', date: '07.12.26', items: ['✉ מייל יוצא: ⚙️ הגדרות ← מייל יוצא. כתובת Gmail וסיסמת אפליקציה, והשרת שולח בעצמו מסמכים, כרטסות, תזכורות ודוחות. הסיסמה נבדקת ונשמרת רק בשרת, ומגיע מייל בדיקה.', 'עד שמגדירים מייל יוצא, "שלח מסמכים" בכרטיס הלקוח פותח מייל מהתיבה שלך, עם קובצי ה-PDF מוכנים לצירוף (בטלפון: דרך חלון השיתוף).'] },
   { v: '1.53.4', date: '07.12.26', items: ['תיקון: בשליחת מסמכים מכרטיס הלקוח אפשר לסמן גם מסמכים שיובאו מ-iCount בלי קובץ. הם נשלחים כעותק PDF שכתוב עליו "העתק · המקור הופק ב-iCount" (בלי חתימה דיגיטלית, כי לא הופקו כאן).', 'שליחת מסמכים מכרטיס הלקוח גם בוואטסאפ: בטלפון הקבצים עצמם נשלחים; במחשב הם נשמרים ווואטסאפ נפתח עם הרשימה.', 'האימייל לשליחה מתמלא לבד: אם אין ללקוח אימייל ברשימה, נלקח האחרון מהמסמכים שלו (למשל מ-iCount).'] },
   { v: '1.53.3', date: '07.12.26', items: ['🌙 משיכה מ-iCount במועדים שאתה קובע: הגדרות העסק ← iCount ← מועד ראשון ומועד שני (לא חובה). עד שקובעים, המשיכה נשארת ב-21:30.'] },
@@ -2426,7 +2428,8 @@ export function App() {
           const owner = (books || []).some(b => roleOf(b, user.email) === 'owner');
           const it = (id, ic, lbl, go, extra = {}) => ({ id, ic, lbl, go, ...extra });
           const items = [
-            ...(books || []).map(b => it('b:' + b.id, <span className="ic bk-ini" style={{ background: b.color || '#2f7d5b' }}>{ini(b.name)}</span>, b.name, b.id, { book: b, sec: 'העסקים' })),
+            /* A business combined into another (the simple way) is reached from that business, not the menu. */
+            ...(books || []).filter(b => !(b.mergedInto && b.mergedSimple) || cur === b.id).map(b => it('b:' + b.id, <span className="ic bk-ini" style={{ background: b.color || '#2f7d5b' }}>{ini(b.name)}</span>, b.name, b.id, { book: b, sec: 'העסקים' })),
             it('all', '▦', 'כל העסקים', 'all', { sec: 'העסקים' }),
             it('search', '🔎', 'חיפוש ושאלות', 'search', { sec: 'כלים', title: 'חיפוש ושאלות (Ctrl+K)' }),
             ...(owner ? [it('coach', '🎯', 'המאמן הפיננסי', 'coach', { sec: 'כלים', tour: 'side-coach' }), it('launch', '🚀', 'מסלול השקה', 'launch', { sec: 'כלים' })] : []),
@@ -2522,7 +2525,7 @@ export function App() {
                       onStoreLogin={() => setStoreLogin(true)}
                       onDeleteBook={() => deleteBook(book)}
                       onTab={setBookTab} tabReq={tabReq?.book === book.id ? tabReq.k : null} onTabDone={() => setTabReq(null)}
-                      siblings={(books || []).filter(b => b.id !== book.id && !b.mergedInto && digitsOf(b.taxId) && digitsOf(b.taxId) === digitsOf(book.taxId) && roleOf(b, user.email) === 'owner').map(b => ({ book: b, data: datas[b.id] }))}
+                      mergedHere={(books || []).filter(b => b.mergedInto === book.id)} siblings={(books || []).filter(b => b.id !== book.id && !b.mergedInto && digitsOf(b.taxId) && digitsOf(b.taxId) === digitsOf(book.taxId) && roleOf(b, user.email) === 'owner').map(b => ({ book: b, data: datas[b.id] }))}
                       onLoadSiblings={() => (books || []).filter(b => b.id !== book.id && digitsOf(b.taxId) && digitsOf(b.taxId) === digitsOf(book.taxId)).forEach(b => ensure(b))}
                       user={user} onGlobal={(v) => setCur(v)} onServer={() => serverStatus(true).then(setServer)}
                       onOpenBook={(id) => setCur(id)} mergedName={(books || []).find(x => x.id === book.mergedInto)?.name || ''}

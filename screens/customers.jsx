@@ -977,7 +977,7 @@ export function ICountLive({ book, data, cols, flash, onDone, onLog, server }) {
           if (r.warning) setErr('iCount: ' + r.warning); }
     catch (e) {
       const m = e.message || '';
-      setErr(m === 'setup-role' ? 'השרת עוד לא יודע מי בעלי העסק: צריך להגדיר ב-Netlify את ALLOWED_EMAILS עם האימייל שלך, או להעלות מפתח שירות (גיבוי וענן ← דפי סליקה).'
+      setErr(m === 'setup-role' ? 'השרת עוד לא יודע מי בעלי העסק: צריך להגדיר ב-Netlify את ALLOWED_EMAILS עם האימייל שלך, או להעלות מפתח שירות (הגדרות ← דפי סליקה).'
         : m === 'owners only' ? 'השרת לא זיהה אותך כבעל העסק הזה. פרטים לבדיקה: ' + JSON.stringify(e.body?.detail || {})
         : /BOOKS_PROJECT_ID/.test(m) ? 'השרת עדיין בגרסה ישנה. חכה לסיום הבנייה ב-Netlify ונסה שוב.'
         : /^HTTP 404/.test(m) ? 'השרת עדיין לא עודכן לגרסה הזו. חכה לסיום הבנייה ב-Netlify ונסה שוב.'

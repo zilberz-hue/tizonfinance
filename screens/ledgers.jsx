@@ -248,8 +248,8 @@ export function PayForm({ book, docs, customers = [], items = [], onCreated, onC
       const r = await fnCall({ action: 'pay-create', book: book.id, provider, customer: cust, incl, maxPayments, note,
         lines: lines.filter(l => String(l.desc).trim() && Number(l.qty) > 0 && Number(l.price) > 0).map(l => ({ desc: String(l.desc).trim(), qty: Number(l.qty), price: r2(l.price), itemId: l.itemId || '', sku: l.sku || '' })) });
       onCreated(r.payreq, cust); setDone(r.payreq);
-    } catch (e) { flash(e.message === 'no-zcredit' ? 'לעסק הזה עוד לא הוגדר מפתח זד קרדיט (גיבוי וענן ← דפי סליקה)'
-      : e.message === 'no-upay' ? 'לעסק הזה עוד לא הוגדרו פרטי יופיי (גיבוי וענן ← דפי סליקה)' : 'יצירת הקישור נכשלה · ' + e.message); }
+    } catch (e) { flash(e.message === 'no-zcredit' ? 'לעסק הזה עוד לא הוגדר מפתח זד קרדיט (הגדרות ← דפי סליקה)'
+      : e.message === 'no-upay' ? 'לעסק הזה עוד לא הוגדרו פרטי יופיי (הגדרות ← דפי סליקה)' : 'יצירת הקישור נכשלה · ' + e.message); }
     setBusy(false);
   };
   if (done) return (
