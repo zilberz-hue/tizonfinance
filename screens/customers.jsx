@@ -698,13 +698,19 @@ export function CustDocs({ card, ds, os, docs, book, server, flash, onSentDoc, r
   const y = Number(todayIso().slice(0, 4));
   const [yr, setYr] = useState(String(y));
   const [sel, setSel] = useState(() => new Set());
-  const [to, setTo] = useState(card.email || '');
+  /* The address and phone: the customer's own, or else the latest found on their documents (iCount keeps them there). */
+  const latest = (k) => [...ds].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).map(d => String(d.customer?.[k] || '').trim()).find(v => k === 'email' ? /@/.test(v) : v.replace(/\D/g, '').length >= 9) || '';
+  const [to, setTo] = useState(() => card.email || latest('email'));
+  const phone = card.phone || latest('phone');
   const [busy, setBusy] = useState('');
   const inYr = (date) => yr === 'all' || String(date || '').startsWith(yr);
   const list = ds.filter(d => inYr(d.date)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.number).localeCompare(String(a.number)));
   const orders = os.filter(o => inYr(d10(o.paidAt) || d10(o.createdIso) || d10(o.createdAt)));
   const own = (d) => d.series !== 'import';
-  const canPick = (d) => own(d) || !!d.icountPdf;
+  /* Every document can go: one issued here as its PDF; one from iCount as the link to iCount's copy, or, when
+     there is none, as a PDF copy marked "העתק · המקור הופק ב-iCount" (the same copy the print button makes). */
+  const canPick = () => true;
+  const asCopy = (d) => !own(d) && !d.icountPdf;
   const pickable = list.filter(canPick);
   const allOn = pickable.length > 0 && pickable.every(d => sel.has(d.id));
   const tog = (id) => setSel(x => { const n = new Set(x); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -715,14 +721,15 @@ export function CustDocs({ card, ds, os, docs, book, server, flash, onSentDoc, r
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) { flash('כתובת האימייל לא תקינה'); return; }
     const files = [], links = [];
     try {
-      const mine = chosen.filter(own);
+      const mine = chosen.filter(d => own(d) || asCopy(d));
       for (let i = 0; i < mine.length; i++) {
         setBusy(`מכין PDF ${i + 1} / ${mine.length}…`);
         const d = mine[i];
-        const raw = await docPDF(book, d, (d.printCount || 0) > 0, server?.cert || { name: book.legalName || book.name });
-        files.push({ d, pdf: b64(raw), filename: pdfName(d), title: docTitle(d), size: raw.byteLength || raw.length || 0 });
+        const copy = asCopy(d);
+        const raw = await docPDF(book, d, copy || (d.printCount || 0) > 0, copy ? null : (server?.cert || { name: book.legalName || book.name }));
+        files.push({ d, copy, pdf: b64(raw), filename: (copy ? 'copy-' : '') + pdfName(d), title: docTitle(d), size: raw.byteLength || raw.length || 0 });
       }
-      chosen.filter(d => !own(d)).forEach(d => links.push(`${docTitle(d)} · ${heDate(d.date)} · ${fmt(d.total)}: ${d.icountPdf}`));
+      chosen.filter(d => !own(d) && d.icountPdf).forEach(d => links.push(`${docTitle(d)} · ${heDate(d.date)} · ${fmt(d.total)}: ${d.icountPdf}`));
       /* A request to the server holds about 6 MB: big batches go as a few emails. */
       const parts = []; let cur = [], size = 0;
       files.forEach(f => { const n = f.pdf.length; if (cur.length && size + n > 4.5e6) { parts.push(cur); cur = []; size = 0; } cur.push(f); size += n; });
@@ -731,22 +738,39 @@ export function CustDocs({ card, ds, os, docs, book, server, flash, onSentDoc, r
       for (let i = 0; i < parts.length; i++) {
         setBusy(`שולח${parts.length > 1 ? ` (${i + 1} / ${parts.length})` : ''}…`);
         const p = parts[i];
-        const lines = p.map(f => `• ${f.title} · ${heDate(f.d.date)} · ${fmt(f.d.total)}`).join('\n');
+        const lines = p.map(f => `• ${f.title} · ${heDate(f.d.date)} · ${fmt(f.d.total)}${f.copy ? ' (העתק; המקור הופק ב-iCount)' : ''}`).join('\n');
         const text = `שלום ${card.name},\n\nמצורפים המסמכים שלך אצלנו${period}:\n${lines}${i === 0 && links.length ? `\n\nמסמכים מ-iCount (קישור לכל אחד):\n${links.join('\n')}` : ''}\n\nתודה,\n${biz}`;
         await fnCall({ action: 'docs-mail', to: addr, replyTo: book.email || '', business: biz, businessEmail: book.email || '',
           subject: `המסמכים שלך${period} · ${biz}${parts.length > 1 ? ` (${i + 1}/${parts.length})` : ''}`, text,
-          files: p.map(f => ({ pdf: f.pdf, filename: f.filename, title: f.title })) });
+          files: p.map(f => ({ pdf: f.pdf, filename: f.filename, title: f.title, ...(f.copy ? { nosign: true } : {}) })) });
       }
-      for (const f of files) await onSentDoc?.(f.d, addr);
+      for (const f of files) if (!f.copy) await onSentDoc?.(f.d, addr);
       flash(`נשלחו ${chosen.length} מסמכים ל-${addr}`); setSel(new Set());
     } catch (e) {
       flash(e.message === 'no-mail' ? 'שליחת מייל לא מוגדרת בשרת' : 'השליחה נכשלה · ' + (e.message || ''));
     }
     setBusy('');
   };
+  /* WhatsApp: on a phone the PDFs themselves go through the share sheet; on a computer they are saved and
+     WhatsApp opens with the list (and iCount's links), ready to drag the files in. */
+  const whatsapp = async () => {
+    const biz = book.legalName || book.name, period = yr === 'all' ? '' : ` · ${yr}`;
+    const text = `שלום ${card.name},\nהמסמכים שלך אצלנו${period}:\n` + chosen.map(d => `• ${docTitle(d)} · ${heDate(d.date)} · ${fmt(d.total)}${!own(d) && d.icountPdf ? `: ${d.icountPdf}` : ''}`).join('\n') + `\n\nתודה,\n${biz}`;
+    try {
+      const files = [];
+      for (const d of chosen.filter(d => own(d) || asCopy(d))) { setBusy(`מכין PDF ${files.length + 1}…`); const c = asCopy(d);
+        files.push(new File([await docPDF(book, d, c || (d.printCount || 0) > 0, null)], (c ? 'copy-' : '') + pdfName(d), { type: 'application/pdf' })); }
+      setBusy('');
+      if (files.length && navigator.canShare?.({ files })) { await navigator.share({ files, text }).catch(e => { if (e?.name !== 'AbortError') throw e; }); return; }
+      for (const f of files) saveBytes(f.name, new Uint8Array(await f.arrayBuffer()), 'application/pdf');
+      const n = waPhone(phone);
+      window.open(`https://wa.me/${n.length >= 11 ? n : ''}?text=${encodeURIComponent(text + (files.length ? '\n(הקבצים נשמרו במחשב: גרור אותם לשיחה)' : ''))}`, '_blank');
+    } catch (e) { flash('השיתוף נכשל · ' + (e.message || '')); }
+    setBusy('');
+  };
   const download = async () => {
-    for (const d of chosen.filter(own)) { setBusy('מכין PDF…'); try { saveBytes(pdfName(d), await docPDF(book, d, true, null), 'application/pdf'); } catch { /* next */ } }
-    chosen.filter(d => !own(d)).forEach(d => window.open(d.icountPdf, '_blank'));
+    for (const d of chosen.filter(d => own(d) || asCopy(d))) { setBusy('מכין PDF…'); try { saveBytes((asCopy(d) ? 'copy-' : '') + pdfName(d), await docPDF(book, d, true, null), 'application/pdf'); } catch { /* next */ } }
+    chosen.filter(d => !own(d) && d.icountPdf).forEach(d => window.open(d.icountPdf, '_blank'));
     setBusy('');
   };
   return (
@@ -760,7 +784,7 @@ export function CustDocs({ card, ds, os, docs, book, server, flash, onSentDoc, r
           onChange={() => setSel(allOn ? new Set() : new Set(pickable.map(d => d.id)))} title="בחר הכול" /></th><th>תאריך</th><th>מסמך</th><th>סה״כ</th><th>נשלח</th></tr></thead>
         <tbody>
           {list.map(d => <tr key={d.id} className={sel.has(d.id) ? 'sel' : ''} onClick={() => canPick(d) && tog(d.id)} style={{ cursor: canPick(d) ? 'pointer' : 'default' }}>
-            <td><input type="checkbox" style={{ width: 'auto' }} checked={sel.has(d.id)} disabled={!canPick(d)} readOnly title={canPick(d) ? '' : 'מסמך מיובא בלי קובץ'} /></td>
+            <td><input type="checkbox" style={{ width: 'auto' }} checked={sel.has(d.id)} readOnly title={asCopy(d) ? 'יישלח כעותק PDF (המקור הופק ב-iCount)' : ''} /></td>
             <td>{heDate(d.date)}</td><td>{docTitle(d)}{d.cancelled ? ' · בוטל' : ''}</td><td>{fmt(d.type === '330' ? -d.total : d.total)}</td>
             <td style={{ fontSize: 12.5, color: 'var(--green)' }}>{d.sentAt ? `✓ ${heDate(d10(d.sentAt))}` : ''}</td></tr>)}
           {orders.map(o => <tr key={'o' + o.id} style={{ color: 'var(--muted)' }}><td></td><td>{heDate(d10(o.paidAt) || d10(o.createdIso) || d10(o.createdAt))}</td>
@@ -768,8 +792,9 @@ export function CustDocs({ card, ds, os, docs, book, server, flash, onSentDoc, r
           {!list.length && !orders.length && <tr><td colSpan={5}><div className="mg-empty">אין מסמכים ב{yr === 'all' ? 'כרטיס' : '-' + yr}.</div></td></tr>}
         </tbody></table></div>
       {!ro && <div className="docs-send" style={{ display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap', marginTop: 10 }}>
-        <div style={{ flex: '1 1 220px' }}><Field label="שליחה לאימייל"><input dir="ltr" value={to} onChange={e => setTo(e.target.value)} placeholder="name@example.com" /></Field></div>
+        <div style={{ flex: '1 1 220px' }}><Field label={to && !card.email ? 'שליחה לאימייל (נמצא במסמכים שלו)' : 'שליחה לאימייל'}><input dir="ltr" value={to} onChange={e => setTo(e.target.value)} placeholder="name@example.com" /></Field></div>
         <button className="mg-btn send-docs" disabled={!chosen.length || !!busy || !mailOk} onClick={send}>{busy || `✉ שלח ${chosen.length || ''} מסמכים`}</button>
+        <button className="mg-btn ghost send-wa" disabled={!chosen.length || !!busy} onClick={whatsapp}>💬 וואטסאפ</button>
         <button className="mg-btn ghost" disabled={!chosen.length || !!busy} onClick={download}>⬇ PDF</button>
       </div>}
       {!mailOk && <div className="mg-hint" style={{ marginTop: 6 }}>שליחת מייל מהשרת לא מוגדרת: אפשר להוריד PDF ולצרף ידנית.</div>}

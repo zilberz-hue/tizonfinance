@@ -1543,7 +1543,8 @@ var books_mail_default = async (req) => {
         if (pdf.length < 100) continue;
         total += pdf.length;
         if (total > 20 * 1024 * 1024) return json(400, { error: "too-big" });
-        const out = canSign ? await signPdf(pdf, { name: body.business, contact: body.businessEmail, reason: String(f.title || "") }) : pdf;
+        /* A copy of a document issued elsewhere (iCount) is sent as it is: signing it would claim it was issued here. */
+        const out = canSign && !f.nosign ? await signPdf(pdf, { name: body.business, contact: body.businessEmail, reason: String(f.title || "") }) : pdf;
         attachments.push({ filename: String(f.filename || "document.pdf"), content: out, contentType: "application/pdf" });
       }
       if (!attachments.length && !body.text) return json(400, { error: "no-files" });
