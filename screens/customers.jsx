@@ -654,7 +654,9 @@ export function CustSearch({ customers, onPick }) {
 export function CustCard({ card, act, docs, book, role, onEdit, onLedger, onDel, onClose, server, flash, onSentDoc, ro }) {
   const [tab, setTab] = useState('info');
   const ds = act?.ds || [], os = act?.os || [];
-  const bal = r2(ds.filter(d => ['305', '300'].includes(d.type) && !d.cancelled).reduce((a, d) => a + (openOf(d, docs) || 0), 0));
+  /* The balance as the ledger has it: every invoice against every receipt and credit. (Receipts from iCount
+     point at their invoice in iCount's own way, so counting open invoices one by one showed paid ones as open.) */
+  const bal = useMemo(() => withBalance(customerMoves(book, docs, card, false), '0000-00-00', '9999-12-31').close, [book, docs, card]);
   const ph = String(card.phone || '').replace(/\D/g, ''), wa = ph ? (ph.startsWith('0') ? '972' + ph.slice(1) : ph) : '';
   const rows = [...ds.map(d => ({ date: d.date, what: docTitle(d), total: d.type === '330' ? -d.total : d.total })),
     ...os.map(o => ({ date: d10(o.paidAt) || d10(o.createdIso) || d10(o.createdAt), what: `הזמנה בחנות ${o.code || o.id} · ${isPaidOrder(o) ? 'שולמה' : 'לא שולמה'}`, total: Number(o.total) || 0 }))]
@@ -750,6 +752,7 @@ export function CustDocs({ card, ds, os, docs, book, server, flash, onSentDoc, r
     <div className="cust-docs">
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
         {[String(y), String(y - 1), String(y - 2), 'all'].map(k => <button key={k} className={'mg-tab sm' + (yr === k ? ' on' : '')} onClick={() => { setYr(k); setSel(new Set()); }}>{k === 'all' ? 'הכול' : k}</button>)}
+        {pickable.length > 0 && <button className="mg-btn ghost sm pick-all" style={{ marginInlineStart: 'auto' }} onClick={() => setSel(allOn ? new Set() : new Set(pickable.map(d => d.id)))}>{allOn ? '☐ נקה בחירה' : `☑ בחר הכול (${pickable.length})`}</button>}
       </div>
       <div className="mg-tblwrap" style={{ maxHeight: 300, overflow: 'auto' }}><table className="mg-tbl">
         <thead><tr><th style={{ width: 34 }}><input type="checkbox" className="sel-all" style={{ width: 'auto' }} checked={allOn} disabled={!pickable.length}

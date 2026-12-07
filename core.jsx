@@ -35,7 +35,7 @@ import { HelpView, SettingsView, UsersView } from './lazy.jsx';
 import { BookForm, StoreLogin, TourOverlay, Welcome, WhatsNew, tourSteps } from './screens/shell.jsx';
 import { makeArchive } from './screens/unified.jsx';
 
-export const VERSION = '1.53.1';
+export const VERSION = '1.53.2';
 
 export const BUILD_DATE = '30.09.26';
 
@@ -1610,6 +1610,18 @@ tr.grp td .grp-t{float:left;direction:ltr}
 }
 @media (max-width:820px){.side-fold{display:none}}
 
+/* Room under the last row, so the floating buttons never cover it. */
+.main{padding-bottom:120px}
+.book-tabs.simple .grp-tab .gi{margin-inline-end:6px}
+/* Phones: the five tabs side by side, an icon over each word, all in sight. */
+@media (max-width:640px){
+  .mg-tabs.book-tabs.simple{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;overflow:visible;margin-inline:0;padding:0}
+  .book-tabs.simple .grp-tab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;font-size:12.5px;border-radius:12px;min-width:0}
+  .book-tabs.simple .grp-tab .gi{margin:0;font-size:19px;line-height:1}
+  .book-tabs.simple .grp-tab .gl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .book-tabs.simple .tab-mode{grid-column:1/-1;text-align:center;padding:2px 0}
+  .sub-tabs{flex-wrap:nowrap;overflow-x:auto}
+}
 @media (min-width:821px){
   .help-btn{right:auto !important;left:26px !important;bottom:96px !important;width:42px !important;height:42px !important;font-size:19px !important}
   .brand-t b{font-size:15px;white-space:nowrap}
@@ -1749,6 +1761,7 @@ export const verCmp = (a, b) => {
 };
 
 export const CHANGES = [
+  { v: '1.53.2', date: '07.12.26', items: ['נראות: בטלפון חמש הלשוניות נכנסות בשורה אחת, אייקון מעל כל מילה, בלי לגלול הצידה.', 'מסכי המסמכים: כפתור אחד למסמך הרגיל, ושאר סוגי המסמכים תחת "＋ מסמך אחר".', 'ברשימת המסמכים: הדפסה, PDF, וואטסאפ ומייל בהישג יד, ושאר הפעולות (קבלה, זיכוי, ביטול יתרה, מספר הקצאה) מאחורי ⋯. "✓ נשלח" מופיע תמיד.', 'רווח בתחתית כל מסך, כך שהכפתורים הצפים לא מסתירים את השורה האחרונה.', 'שליחת מסמכים מכרטיס הלקוח: כפתור "בחר הכול" גלוי גם בטלפון.', 'תיקון: היתרה בכרטיס הלקוח הראתה חוב על חשבוניות מ-iCount ששולמו בקבלה מ-iCount. עכשיו היא היתרה של הכרטסת.'] },
   { v: '1.53.1', date: '07.12.26', items: ['יופיי: כפתור "📥 העתק מהחנות" בהגדרות דפי הסליקה. מעתיק לעסק את פרטי חשבון היופיי שהחנות כבר עובדת איתם (אימייל ומפתח API). מהחנות רק קוראים, ושם לא משתנה דבר.'] },
   { v: '1.53.0', date: '07.12.26', items: ['📨 שליחת כמה מסמכים ללקוח במייל אחד: בכרטיס הלקוח ← מסמכים ← בוחרים שנה (למשל 2025) ← מסמנים (או "בחר הכול") ← שלח. כל מסמך מצורף כ-PDF, חתום כשיש תעודה; מסמכים מ-iCount נשלחים כקישור לעותק שלהם ב-iCount. ליד כל מסמך רואים מתי נשלח.', 'בתפריט הצד: "גיבוי וענן" נקרא עכשיו ⚙️ הגדרות (הגיבוי והענן בפנים).'] },
   { v: '1.52.1', date: '07.12.26', items: ['⭐ סידור התפריט בגרירה (עכבר או אצבע) במקום חצים.'] },
@@ -1982,7 +1995,7 @@ export const TOURS = {
     { t: 'book-tabs', title: 'העסקים שלך', text: 'יש לך הרשאה להפיק מסמכים ולנהל לקוחות. שתי הלשוניות כאן.', since: '1.7.0', roles: ['clerk'] },
     { t: 'docs-mode', title: 'ניסיון או אמיתי', text: 'במצב ניסיון המסמכים מסומנים T- ולא נספרים. במצב אמיתי הם מסמכי מס: מספור רציף, בלי מחיקה ובלי עריכה.', since: '1.2.0' },
     { t: 'docs-new', title: 'הפקת מסמך', text: 'בוחרים סוג: חשבונית מס, קבלה, חשבונית מס קבלה, זיכוי ועוד. הסוגים מותאמים לסוג העוסק.', since: '1.2.0', roles: WRITERS },
-    { t: 'docs-more', title: 'מסמכים נוספים', text: 'הצעת מחיר, הזמנה, תעודת משלוח, הזמנת רכש, קבלה על פיקדון, הפקדת בנק וריטיינרים.', since: '1.40.0' },
+    { t: 'docs-more', title: 'מסמך אחר', text: 'חשבונית מס, קבלה, זיכוי, חשבון עסקה, הצעת מחיר, הזמנה, תעודת משלוח, הזמנת רכש, קבלה על פיקדון, הפקדת בנק וריטיינרים.', since: '1.40.0' },
     { t: 'docs-filters', title: 'סינון', text: 'לפי חודש, סוג ומקור (Tizon Finance או iCount). כאן רואים גם כמה חשבוניות עוד פתוחות.', since: '1.2.0' },
     { t: 'docs-table', title: 'המסמכים', text: 'מכל מסמך אפשר להפיק PDF חתום, להדפיס ולשלוח במייל או בוואטסאפ. הדפסה חוזרת מסומנת "העתק".', since: '1.2.0' },
     { t: 'docs-paynew', title: 'דף סליקה', text: 'קישור לתשלום בכרטיס (זד קרדיט) ששולחים ללקוח בוואטסאפ או במייל. כשהוא משלם, החשבונית מופקת ונשלחת אליו לבד.', since: '1.9.0', roles: WRITERS },

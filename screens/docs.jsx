@@ -388,6 +388,10 @@ export function DocsTab({ quick = null, book, docs, customers = [], items = [], 
     else window.location.href = `mailto:${d.customer?.email || ''}?subject=${encodeURIComponent(docTitle(d))}&body=${encodeURIComponent(text + '\n\n(המסמך מצורף כ-PDF)')}`;
   };
 
+  const sendBtns = (d) => <>
+    {canShareFiles ? <button className="mg-btn ghost sm" disabled={busyId === d.id} onClick={() => share(d)}>📲 שתף</button>
+      : d.customer?.phone && <button className="mg-btn ghost sm" onClick={() => send(d, 'wa')}>וואטסאפ</button>}
+    {d.customer?.email && <button className="mg-btn ghost sm" onClick={() => send(d, 'mail')}>מייל</button>}</>;
   const [lim, more] = useLimit([month, type, src]);
   /* Folders: the list gathered by month, customer or type, each opened by a tap.
      On a phone the actions of a document wait behind ⋯ so a row stays one row. */
@@ -437,20 +441,20 @@ export function DocsTab({ quick = null, book, docs, customers = [], items = [], 
                   {(d.printCount || 0) > 0 && !isImported(d) && <span className="mg-chip" style={{ marginInlineStart: 4 }}>הודפס</span>}</td>
                 <td>{isImported(d) ? <><button className="mg-btn ghost sm keep" onClick={() => printHTML(docHTML(book, d, true))}>🖨 העתק</button>
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>המקור הופק ב-iCount</div></> :
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  <div className="doc-acts" style={{ display: 'flex', gap: 4, flexWrap: phone || act === d.id ? 'wrap' : 'nowrap' }}>
                   <button className="mg-btn ghost sm keep" onClick={() => print(d)}>🖨 {(d.printCount || 0) > 0 ? 'העתק' : 'הדפס'}</button>
                   <button className="mg-btn ghost sm keep" disabled={busyId === d.id} onClick={() => pdf(d)}>{busyId === d.id ? '…' : canSign ? 'PDF חתום' : 'PDF'}</button>
-                  {phone && <button className="mg-btn ghost sm act-more" aria-expanded={act === d.id} onClick={() => setAct(act === d.id ? '' : d.id)}>{act === d.id ? '✕' : '⋯'}</button>}
-                  {(!phone || act === d.id) && <>
+                  {/* The usual ways out stay in sight; everything else waits behind ⋯ (on a phone, all but print and PDF). */}
+                  {!phone && sendBtns(d)}
+                  {d.sentTo && <span className="mg-chip ok" title={`${d.sentTo} · ${d.sentAt || ''}`}>✓ נשלח</span>}
+                  <button className="mg-btn ghost sm act-more" aria-expanded={act === d.id} title="עוד פעולות" onClick={() => setAct(act === d.id ? '' : d.id)}>{act === d.id ? '✕' : '⋯'}</button>
+                  {act === d.id && <>
                   {canMail && <button className="mg-btn ghost sm" disabled={busyId === d.id} onClick={() => sendSigned(d)}>✉ שלח חתום</button>}
-                  {d.sentTo && <span className="mg-chip ok" title={d.sentAt}>נשלח</span>}
                   {needsAlloc(book, d) && !d.allocationNo && <>
                     {ita?.connected && <button className="mg-btn sm" disabled={busyId === d.id}
                       onClick={async () => { setBusyId(d.id); await onRequestAlloc(d); setBusyId(''); }}>בקש מספר הקצאה</button>}
                     <button className="mg-btn ghost sm" onClick={() => { const n = window.prompt('מספר ההקצאה שהתקבל מרשות המסים:'); if (n && n.trim()) onManualAlloc(d, n.trim()); }}>הזן הקצאה</button></>}
-                  {canShareFiles ? <button className="mg-btn ghost sm" disabled={busyId === d.id} onClick={() => share(d)}>📲 שתף</button>
-                    : d.customer?.phone && <button className="mg-btn ghost sm" onClick={() => send(d, 'wa')}>וואטסאפ</button>}
-                  {d.customer?.email && <button className="mg-btn ghost sm" onClick={() => send(d, 'mail')}>מייל</button>}
+                  {phone && sendBtns(d)}
                   {d.type === '305' && d.series === series && open > 0.009 && <button className="mg-btn ghost sm" onClick={() => setForm({ type: '400', ref: d })}>קבלה</button>}
                   {!ro && DOC_TYPES[d.type]?.pre && d.type !== '500' && d.series === series && !docs.some(x => x.fromId === d.id) &&
                     <button className="mg-btn sm" onClick={() => setForm({ type: allowedTypes(book)[0], from: d })}>→ חשבונית</button>}
@@ -473,13 +477,16 @@ export function DocsTab({ quick = null, book, docs, customers = [], items = [], 
             {!cloud ? ' מצב אמיתי אפשרי רק כשהמערכת מחוברת לענן.' : ' מעבר למצב אמיתי: הגדרות העסק ← מסמכים.'}</div>
         : <div data-tour="docs-mode" className="mg-note" style={{ marginBottom: 12 }}><b>מצב אמיתי.</b> המסמכים הם מסמכי מס, נספרים כהכנסה ואי אפשר למחוק או לערוך אותם.</div>}
       <div data-tour="docs-new" style={{ ...row, marginBottom: 12 }}>
-        {allowedTypes(book).map(t => (
-          <button key={t} className={'mg-btn' + (t === allowedTypes(book)[0] ? '' : ' ghost')} onClick={() => setForm({ type: t })}>＋ {DOC_TYPES[t].label}</button>
+        {/* The everyday document in front; the other kinds one tap away under "מסמך אחר". */}
+        {allowedTypes(book).slice(0, 1).map(t => (
+          <button key={t} className="mg-btn" onClick={() => setForm({ type: t })}>＋ {DOC_TYPES[t].label}</button>
         ))}
         {(payOk?.zcredit || payOk?.upay) && !ro && <button data-tour="docs-paynew" className="mg-btn" style={{ background: '#1f4e79' }} onClick={() => setPayForm(true)}>💳 דף סליקה</button>}
         {!ro && <details data-tour="docs-more" className="more-docs">
-          <summary className="mg-btn ghost">＋ מסמכים נוספים ▾</summary>
+          <summary className="mg-btn ghost">＋ מסמך אחר ▾</summary>
           <div className="more-docs-pop" onClick={e => { if (e.target.closest('button')) e.currentTarget.parentElement.removeAttribute('open'); }}>
+            {allowedTypes(book).length > 1 && <><div className="mdp-h">מסמכי מס</div>
+              {allowedTypes(book).slice(1).map(t => <button key={t} onClick={() => setForm({ type: t })}>{DOC_TYPES[t].label}</button>)}</>}
             <div className="mdp-h">לפני חיוב</div>
             {PRE_TYPES.map(t => <button key={t} onClick={() => setForm({ type: t })}>{DOC_TYPES[t].label}</button>)}
             <div className="mdp-h">כספים</div>

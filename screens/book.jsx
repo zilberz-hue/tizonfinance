@@ -657,7 +657,9 @@ export function BookView({ book, data, patch, flash, onReload, onEditBook, onDel
       <nav data-tour="book-tabs" className={'mg-tabs book-tabs' + (simple ? ' simple' : '')} style={{ marginBottom: 16 }} aria-label="לשוניות העסק">
         {simple ? SIMPLE.map(([k, l, subs]) => {
           const n = subs.reduce((a, x) => a + (Number(String(label[x]).match(/\((\d+)\)/)?.[1]) || 0), 0);
-          return <button key={k} className={'mg-tab grp-tab' + (group?.[0] === k ? ' on' : '')} onClick={() => setSub(group?.[0] === k ? sub : (lastIn.current[k] || subs[0]))}>{l}{n ? ` (${n})` : ''}</button>; })
+          const [ic, ...w] = l.split(' ');
+          return <button key={k} className={'mg-tab grp-tab' + (group?.[0] === k ? ' on' : '')} onClick={() => setSub(group?.[0] === k ? sub : (lastIn.current[k] || subs[0]))}>
+            <span className="gi">{ic}</span><span className="gl">{w.join(' ')}{n ? ` (${n})` : ''}</span></button>; })
         : SUBS.map(([k, l], i) => { const g = TAB_GROUP[k], pg = i ? TAB_GROUP[SUBS[i - 1][0]] : null; return (
           <React.Fragment key={k}>
             {g && g !== pg && <div className="tab-group">{g}</div>}
