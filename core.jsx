@@ -35,7 +35,7 @@ import { HelpView, SettingsView, UsersView } from './lazy.jsx';
 import { BookForm, StoreLogin, TourOverlay, Welcome, WhatsNew, tourSteps } from './screens/shell.jsx';
 import { makeArchive } from './screens/unified.jsx';
 
-export const VERSION = '1.53.7';
+export const VERSION = '1.53.8';
 
 export const BUILD_DATE = '30.09.26';
 
@@ -1577,6 +1577,32 @@ tr.grp td .grp-t{float:left;direction:ltr}
 .cust-docs tr.sel td{background:#f6efe1}
 .all-tbl td.go,.all-stats .mg-stat.go{cursor:pointer}.all-tbl td.go:hover{background:#f6efe1;text-decoration:underline}
 .all-stats .mg-stat.go:hover{box-shadow:0 0 0 2px var(--gold)}.all-tbl.flash{box-shadow:0 0 0 3px var(--gold);transition:box-shadow .3s}
+/* Sharper: solid colours with real contrast instead of soft gradients and pale text (1.53.8). */
+:root{--muted:#4a4438;--line:#d6cbb2}
+.mg-h{background:var(--h1,#6e4f27);box-shadow:none;border:1px solid rgba(0,0,0,.08)}
+.mg-h h2{font-family:'Assistant','Segoe UI',system-ui,sans-serif;font-weight:800;letter-spacing:-.2px}
+.mg-h .sub{opacity:1;color:#fff;font-weight:500}
+.mg-tab{color:#2b2a26;border-color:#cfc3a8}
+.mg-tab.on{background:var(--green);border-color:var(--green);color:#fff}
+.mg-card{border-color:#d6cbb2}
+.mg-stat .lb{color:#3e392f;font-weight:600}
+.mg-hint{color:#4a4438}
+/* Phones: the top of a business in a few lines, so the content starts high. */
+@media (max-width:640px){
+  .mg-h{padding:10px 12px;margin-bottom:10px;border-radius:14px;gap:8px;flex-wrap:nowrap}
+  .mg-h h2{font-size:19px !important}
+  .mg-h .sub{font-size:12.5px !important;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mg-h > div:first-child{min-width:0}
+  .mg-h .mg-btn{padding:6px 9px;font-size:15px}
+  .cust-search{margin:0 0 8px}.cust-search input{padding:9px 12px;font-size:15px}
+  .store-line{font-size:12px !important;margin-bottom:6px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .book-tabs.simple .grp-tab{padding:5px 2px;font-size:12px;border-radius:10px}
+  .book-tabs.simple .grp-tab .gi{font-size:17px}
+  .book-tabs.simple .tab-mode{display:none}
+  .mg-tabs.book-tabs{margin-bottom:8px !important}
+  .sub-tabs{margin-bottom:10px !important}.sub-tabs .mg-tab{padding:5px 12px;font-size:14px}
+  .help-btn{width:38px !important;height:38px !important;font-size:17px !important;opacity:.85}
+}
 .merged-chip{margin-inline-start:8px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.15);color:#fff;border-radius:999px;padding:1px 10px;font-size:12.5px;cursor:pointer;font-family:inherit}
 .menu-row{display:flex;align-items:center;cursor:grab;touch-action:none;user-select:none}.menu-row.drag{cursor:grabbing;background:#f6efe1;box-shadow:0 2px 10px rgba(0,0,0,.15);position:relative;z-index:2}
 .menu-row .grip{color:var(--muted);margin-inline-end:4px;font-size:15px}.menu-row.off{opacity:.45}
@@ -1762,6 +1788,7 @@ export const verCmp = (a, b) => {
 };
 
 export const CHANGES = [
+  { v: '1.53.8', date: '07.12.26', items: ['נראות חדה יותר: כותרת בצבע מלא במקום מעבר צבעים, טקסט כהה יותר, מסגרות ברורות, והלשונית הפעילה בירוק מלא.', 'בטלפון: ראש העסק, החיפוש והלשוניות תופסים הרבה פחות מקום, והתוכן מתחיל גבוה.', 'הצעת השילוב מופיעה גם כשלאחד העסקים (למשל החנות) לא הוזן מספר עוסק.'] },
   { v: '1.53.7', date: '07.12.26', items: ['רקע לבן מלא במקום הבז׳, גם בתפריט הצד. הכרטיסים מופרדים בקו דק וצל עדין.'] },
   { v: '1.53.6', date: '07.12.26', items: ['🔗 כשיש שני עסקים עם אותו מספר עוסק (למשל הקליניקה והחנות), מופיעה בראש העסק הצעה לשלב אותם לעסק אחד בלחיצה: הכול במקום אחד, וכל הכנסה מהחנות מסומנת 🛒 חנות. אפשר לבטל.', 'אחרי השילוב העסק שמשולב לא מופיע יותר בתפריט. בראש העסק הראשי כתוב "🛒 כולל את החנות", ולחיצה עליו פותחת את החנות, ושם אפשר גם לבטל את השילוב.', 'מסך ההגדרות נקרא עכשיו גם בכותרת ⚙️ הגדרות.'] },
   { v: '1.53.5', date: '07.12.26', items: ['✉ מייל יוצא: ⚙️ הגדרות ← מייל יוצא. כתובת Gmail וסיסמת אפליקציה, והשרת שולח בעצמו מסמכים, כרטסות, תזכורות ודוחות. הסיסמה נבדקת ונשמרת רק בשרת, ומגיע מייל בדיקה.', 'עד שמגדירים מייל יוצא, "שלח מסמכים" בכרטיס הלקוח פותח מייל מהתיבה שלך, עם קובצי ה-PDF מוכנים לצירוף (בטלפון: דרך חלון השיתוף).'] },
@@ -2526,8 +2553,9 @@ export function App() {
                       onStoreLogin={() => setStoreLogin(true)}
                       onDeleteBook={() => deleteBook(book)}
                       onTab={setBookTab} tabReq={tabReq?.book === book.id ? tabReq.k : null} onTabDone={() => setTabReq(null)}
-                      mergedHere={(books || []).filter(b => b.mergedInto === book.id)} siblings={(books || []).filter(b => b.id !== book.id && !b.mergedInto && digitsOf(b.taxId) && digitsOf(b.taxId) === digitsOf(book.taxId) && roleOf(b, user.email) === 'owner').map(b => ({ book: b, data: datas[b.id] }))}
-                      onLoadSiblings={() => (books || []).filter(b => b.id !== book.id && digitsOf(b.taxId) && digitsOf(b.taxId) === digitsOf(book.taxId)).forEach(b => ensure(b))}
+                      mergedHere={(books || []).filter(b => b.mergedInto === book.id)} combinable={(books || []).filter(b => b.id !== book.id && !b.mergedInto && !b.deleted && roleOf(b, user.email) === 'owner'
+                        && (digitsOf(b.taxId) && digitsOf(b.taxId) === digitsOf(book.taxId) || ((!digitsOf(b.taxId) || !digitsOf(book.taxId)) && [b, book].some(x => x.tenant || /חנות|store|shop/i.test(x.name || ''))))).map(b => ({ book: b, data: (datas || {})[b.id] }))} siblings={(books || []).filter(b => b.id !== book.id && !b.mergedInto && digitsOf(b.taxId) && digitsOf(b.taxId) === digitsOf(book.taxId) && roleOf(b, user.email) === 'owner').map(b => ({ book: b, data: datas[b.id] }))}
+                      onLoadSiblings={() => (books || []).filter(b => b.id !== book.id && (digitsOf(b.taxId) && digitsOf(b.taxId) === digitsOf(book.taxId) || ((!digitsOf(b.taxId) || !digitsOf(book.taxId)) && [b, book].some(x => x.tenant || /חנות|store|shop/i.test(x.name || ''))))).forEach(b => ensure(b))}
                       user={user} onGlobal={(v) => setCur(v)} onServer={() => serverStatus(true).then(setServer)}
                       onOpenBook={(id) => setCur(id)} mergedName={(books || []).find(x => x.id === book.mergedInto)?.name || ''}
                       onUnmerge={async (sib, step) => { const target = (books || []).find(x => x.id === sib.mergedInto); if (!target) throw new Error('העסק המאוחד לא נמצא');

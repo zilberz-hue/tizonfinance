@@ -358,7 +358,7 @@ export function PayPagesTab({ book, data, payOk, server, role, ro, flash, onCrea
   );
 }
 
-export function BookView({ mergedHere = [], book, data, patch, flash, onReload, onEditBook, onDeleteBook, onStoreLogin, server, ro, role = 'owner', onTab, tabReq, onTabDone, siblings = [], onLoadSiblings, user, onGlobal, onServer, onOpenBook, onUnmerge, mergedName }) {
+export function BookView({ mergedHere = [], combinable = [], book, data, patch, flash, onReload, onEditBook, onDeleteBook, onStoreLogin, server, ro, role = 'owner', onTab, tabReq, onTabDone, siblings = [], onLoadSiblings, user, onGlobal, onServer, onOpenBook, onUnmerge, mergedName }) {
   const [merge, setMerge] = useState(null);
   const [unBusy, setUnBusy] = useState('');
   const clerk = role === 'clerk';
@@ -646,7 +646,7 @@ export function BookView({ mergedHere = [], book, data, patch, flash, onReload, 
       {data.storeErr && <div className="mg-note bad" style={{ marginBottom: 12 }}>{data.storeErr}{' '}
         <button className="mg-linkish" onClick={onStoreLogin}>התחבר עם משתמש אחר</button></div>}
       {book.tenant && data.storeAt && (
-        <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 10 }}>
+        <div className="store-line" style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 10 }}>
           נמשכו מהחנות {data.orders.length} הזמנות ({data.orders.filter(isPaidOrder).length} ששולמו) · עודכן {new Date(data.storeAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}{' '}
           <button className="mg-linkish keep" onClick={onReload}>רענן מהחנות</button></div>
       )}
@@ -657,7 +657,8 @@ export function BookView({ mergedHere = [], book, data, patch, flash, onReload, 
       {report && <ReportModal book={book} ledger={ledger} start={report} onClose={() => setReport(null)} />}
       {/* Same tax id, still two businesses: one business is the right shape (as in iCount), with the store's sales marked 🛒.
           Offered in the main business (not the store's), until done or put off. */}
-      {role === 'owner' && !book.mergedInto && siblings.length > 0 && !combineLater && (() => {
+      {role === 'owner' && !book.mergedInto && combinable.length > 0 && !combineLater && (() => {
+        const siblings = combinable;
         const isStore = (b) => /חנות|store|shop/i.test(b.name || '');
         if (isStore(book) && siblings.some(x => !isStore(x.book))) { const main = siblings.find(x => !isStore(x.book)).book;
           return <div className="mg-note warn combine-hint" style={{ marginBottom: 12 }}>🔗 <b>"{book.name}" ו"{main.name}" הם אותו עוסק.</b> כדי שיהיו עסק אחד, פותחים את "{main.name}" ומשלבים לתוכו את החנות.{' '}
@@ -726,7 +727,7 @@ export function BookView({ mergedHere = [], book, data, patch, flash, onReload, 
       {sub === 'collect' && <CollectTab book={book} data={data} save={save} remove={remove} patch={patch} flash={flash} payOk={payOk} ro={ro}
         onPayCreated={payCreated} onLedger={(r) => { const c = (data.customers || []).find(x => normName(x.name) === normName(r.customer.name)); setLedgerPick({ kind: 'cust', id: c ? c.id : 'doc:' + normName(r.customer.name), n: Date.now() }); setSub('ledger'); }} />}
       {sub === 'segs' && <SegmentsTab book={book} data={data} ledger={ledger} onSettings={role === 'owner' ? () => { try { sessionStorage.setItem('tzbooks_bset', 'segs'); } catch {} setSub('bset'); } : null} />}
-      {merge && <MergeBox simple={!!merge.simple} main={book} mainData={data} sib={merge.book} sibData={siblings.find(x => x.book.id === merge.book.id)?.data} cols={cols} flash={flash}
+      {merge && <MergeBox simple={!!merge.simple} main={book} mainData={data} sib={merge.book} sibData={[...siblings, ...combinable].find(x => x.book.id === merge.book.id && x.data)?.data} cols={cols} flash={flash}
         onClose={() => setMerge(null)} onDone={() => { setMerge(null); onReload(); }} />}
       {sub === 'vat' && <VatTab totals={tot} rate={rate} book={book} />}
       {sub === 'bset' && <><div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}><h3 style={{ margin: 0, flex: 1 }}>⚙ הגדרות · {book.name}</h3>
