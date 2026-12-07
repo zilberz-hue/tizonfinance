@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { signOut } from 'firebase/auth';
 import { BACKUP_KEY, BUILT_IN_CLOUD, CHANGES, CLOUD_KEY, DB, Field, LOCAL_KEY, LOCAL_ONLY_KEY, ROLES, TOURS, TOUR_CTX, TOUR_KEY, VERSION, bookKey, cloud, exportAll, fnCall, hasLocalData, heDate, importAll, local, lsGet, lsSet, parseFirebaseConfig, prefErr, roleOf, row, saveJSON, store, storeUser, tourState, verCmp } from '../core.jsx';
-import { PayCard } from './ledgers.jsx';
+import { MailCard, PayCard } from './ledgers.jsx';
 import { ArchiveCard, CertUpload, ItaCard, PinCard, StoreLinkForm } from './shell.jsx';
 
 export function HelpView({ role, clerkOnly, onStart, flash }) {
@@ -217,6 +217,7 @@ export function SettingsView({ user, flash, onRestored, books, onStoreLogin, onS
 
         <PinCard flash={flash} />
         <ItaCard server={server} books={books} user={user} flash={flash} />
+        <MailCard server={server} flash={flash} onServer={onServer} />
         <PayCard server={server} books={books} user={user} flash={flash} onServer={onServer} />
         <ArchiveCard books={books} user={user} server={server} flash={flash} />
 

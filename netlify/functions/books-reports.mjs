@@ -2,10 +2,10 @@
    what is due and was not sent yet (see netlify/reports-core.mjs). */
 import { runReports } from '../reports-core.mjs';
 import { realDeps } from '../reports-deps.mjs';
-import { mailReady } from './books-mail.mjs';
+import { mailReady, smtpLoad } from './books-mail.mjs';
 
 export default async () => {
-  if (!mailReady()) { console.log('reports: mail is not set up'); return new Response('no-mail'); }
+  await smtpLoad(); if (!mailReady()) { console.log('reports: mail is not set up'); return new Response('no-mail'); }
   try {
     const sent = await runReports(new Date(), realDeps(process.env.URL || ''));
     console.log('reports sent', JSON.stringify(sent));

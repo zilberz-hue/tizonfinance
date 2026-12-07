@@ -753,6 +753,24 @@ export function CustDocs({ card, ds, os, docs, book, server, flash, onSentDoc, r
   };
   /* WhatsApp: on a phone the PDFs themselves go through the share sheet; on a computer they are saved and
      WhatsApp opens with the list (and iCount's links), ready to drag the files in. */
+  /* No mail on the server yet: the same email from the user's own mailbox — on a phone the PDFs go
+     through the share sheet (Gmail among the choices); on a computer they are saved and an email opens
+     to the customer with the list, ready to attach them. */
+  const ownMail = async () => {
+    const biz = book.legalName || book.name, period = yr === 'all' ? '' : ` · ${yr}`;
+    const subject = `המסמכים שלך${period} · ${biz}`;
+    const text = `שלום ${card.name},\n\nמצורפים המסמכים שלך אצלנו${period}:\n` + chosen.map(d => `• ${docTitle(d)} · ${heDate(d.date)} · ${fmt(d.total)}${!own(d) && d.icountPdf ? `: ${d.icountPdf}` : asCopy(d) ? ' (העתק)' : ''}`).join('\n') + `\n\nתודה,\n${biz}`;
+    try {
+      const files = [];
+      for (const d of chosen.filter(d => own(d) || asCopy(d))) { setBusy(`מכין PDF ${files.length + 1}…`); const c = asCopy(d);
+        files.push(new File([await docPDF(book, d, c || (d.printCount || 0) > 0, null)], (c ? 'copy-' : '') + pdfName(d), { type: 'application/pdf' })); }
+      setBusy('');
+      if (files.length && navigator.canShare?.({ files }) && matchMedia('(pointer:coarse)').matches) { await navigator.share({ files, title: subject, text }).catch(e => { if (e?.name !== 'AbortError') throw e; }); return; }
+      for (const f of files) saveBytes(f.name, new Uint8Array(await f.arrayBuffer()), 'application/pdf');
+      window.location.href = `mailto:${to.trim()}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text + (files.length ? `\n\n(${files.length} קבצי PDF נשמרו בתיקיית ההורדות: לצרף אותם למייל)` : ''))}`;
+    } catch (e) { flash('ההכנה נכשלה · ' + (e.message || '')); }
+    setBusy('');
+  };
   const whatsapp = async () => {
     const biz = book.legalName || book.name, period = yr === 'all' ? '' : ` · ${yr}`;
     const text = `שלום ${card.name},\nהמסמכים שלך אצלנו${period}:\n` + chosen.map(d => `• ${docTitle(d)} · ${heDate(d.date)} · ${fmt(d.total)}${!own(d) && d.icountPdf ? `: ${d.icountPdf}` : ''}`).join('\n') + `\n\nתודה,\n${biz}`;
@@ -793,11 +811,11 @@ export function CustDocs({ card, ds, os, docs, book, server, flash, onSentDoc, r
         </tbody></table></div>
       {!ro && <div className="docs-send" style={{ display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap', marginTop: 10 }}>
         <div style={{ flex: '1 1 220px' }}><Field label={to && !card.email ? 'שליחה לאימייל (נמצא במסמכים שלו)' : 'שליחה לאימייל'}><input dir="ltr" value={to} onChange={e => setTo(e.target.value)} placeholder="name@example.com" /></Field></div>
-        <button className="mg-btn send-docs" disabled={!chosen.length || !!busy || !mailOk} onClick={send}>{busy || `✉ שלח ${chosen.length || ''} מסמכים`}</button>
+        <button className="mg-btn send-docs" disabled={!chosen.length || !!busy} onClick={mailOk ? send : ownMail}>{busy || `✉ שלח ${chosen.length || ''} מסמכים${mailOk ? '' : ' מהמייל שלי'}`}</button>
         <button className="mg-btn ghost send-wa" disabled={!chosen.length || !!busy} onClick={whatsapp}>💬 וואטסאפ</button>
         <button className="mg-btn ghost" disabled={!chosen.length || !!busy} onClick={download}>⬇ PDF</button>
       </div>}
-      {!mailOk && <div className="mg-hint" style={{ marginTop: 6 }}>שליחת מייל מהשרת לא מוגדרת: אפשר להוריד PDF ולצרף ידנית.</div>}
+      {!mailOk && <div className="mg-hint" style={{ marginTop: 6 }}>עד שמגדירים מייל יוצא (⚙️ הגדרות ← ✉ מייל יוצא), השליחה פותחת מייל מהתיבה שלך עם הקבצים מוכנים לצירוף. אחרי ההגדרה הם יישלחו ישירות, מצורפים.</div>}
     </div>
   );
 }

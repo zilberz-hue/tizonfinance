@@ -1014,7 +1014,17 @@ async function inboxMark(store, b, id, status, expenseId) {
 // netlify/functions/books-mail.mjs
 var VERSION = "1.19.0";
 var JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
-var env = (k) => (process.env[k] || "").trim();
+/* Outgoing mail: from the site's settings (SMTP_*), or else from the details the owner saved in the app
+   (Settings ← outgoing mail), kept in the server's secrets. smtpLoad() reads those before mail is used. */
+var smtpSaved = null, smtpAt = 0;
+var SMTP_MAP = { SMTP_HOST: "host", SMTP_PORT: "port", SMTP_USER: "user", SMTP_PASS: "pass", MAIL_FROM: "from" };
+async function smtpLoad(force) {
+  if (!force && Date.now() - smtpAt < 6e4) return smtpSaved;
+  smtpSaved = await secrets().get("smtp", { type: "json" }).catch(() => null);
+  smtpAt = Date.now();
+  return smtpSaved;
+}
+var env = (k) => (process.env[k] || (SMTP_MAP[k] && smtpSaved ? String(smtpSaved[SMTP_MAP[k]] ?? "") : "") || "").trim();
 var json = (status, body) => new Response(JSON.stringify(body), {
   status,
   headers: { "content-type": "application/json", "cache-control": "no-store" }
@@ -1105,6 +1115,7 @@ async function adminDb() {
 }
 var sendMail = async (m) => {
   if (mailOverride) return mailOverride(m);
+  await smtpLoad();
   if (!mailReady()) throw new Error("no-mail");
   return mailer().sendMail({ from: env("MAIL_FROM") || env("SMTP_USER"), ...m });
 };
@@ -1274,6 +1285,7 @@ async function itaAccess(vat) {
 }
 var books_mail_default = async (req) => {
   try {
+    await smtpLoad();
     const url = new URL(req.url);
     if (req.method === "GET" && url.searchParams.get("action") === "ita-callback") {
       const back = (q) => new Response(null, { status: 302, headers: { location: "/?" + q } });
@@ -1676,6 +1688,27 @@ var books_mail_default = async (req) => {
       if (body.action === "store-read") return json(200, { ok: true, rows: await storeList(tok, tenant, String(body.name || ""), fetchOverride || fetch) });
       return json(200, { ok: true, id: await storeCreateCustomer(tok, tenant, body.customer || {}, fetchOverride || fetch) });
     }
+    if (["smtp-status", "smtp-set"].includes(body.action)) {
+      /* The owner's outgoing mail (for example a Gmail address with an app password), kept only here. */
+      if (!await ownsAny(email, String(body.idToken || ""))) return json(403, { error: "owners only" });
+      const fromEnv = !!process.env.SMTP_HOST;
+      if (body.action === "smtp-status") return json(200, { ready: mailReady(), fromEnv, user: env("SMTP_USER"), host: env("SMTP_HOST") });
+      if (fromEnv) return json(400, { error: "smtp-env" });
+      if (body.clear) { await secrets().delete("smtp"); await smtpLoad(true); return json(200, { ok: true, ready: mailReady() }); }
+      const user = String(body.user || "").trim(), pass = String(body.pass || "").replace(/\s+/g, "");
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(user) || pass.length < 8) return json(400, { error: "smtp-bad" });
+      const isGmail = /@(gmail|googlemail)\.com$/i.test(user);
+      const host = String(body.host || "").trim() || (isGmail ? "smtp.gmail.com" : "");
+      if (!host) return json(400, { error: "smtp-host" });
+      const port = Number(body.port) || 465;
+      const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass } });
+      try { await t.verify(); } catch (e) { return json(400, { error: "smtp-login", detail: String(e.message || e).slice(0, 200) }); }
+      const rec = { host, port, user, pass, from: String(body.from || "").trim() || user, by: email, at: (/* @__PURE__ */ new Date()).toISOString() };
+      await secrets().setJSON("smtp", rec);
+      await smtpLoad(true);
+      await t.sendMail({ from: rec.from, to: email || user, subject: "Tizon Finance · \u05DE\u05D9\u05D9\u05DC \u05D9\u05D5\u05E6\u05D0 \u05DE\u05D5\u05D2\u05D3\u05E8", text: "\u05D4\u05DE\u05D9\u05D9\u05DC \u05DE\u05D4\u05E9\u05E8\u05EA \u05E2\u05D5\u05D1\u05D3." }).catch(() => {});
+      return json(200, { ok: true, ready: true, user });
+    }
     if (body.action === "sa") {
       if (!await ownsAny(email, String(body.idToken || ""))) return json(403, { error: "owners only" });
       let j;
@@ -1901,6 +1934,7 @@ export {
   saJson,
   sendMail,
   mailReady,
+  smtpLoad,
   secrets,
   icountDocs,
   who,

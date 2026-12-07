@@ -365,6 +365,47 @@ export function PayList({ book, list, onCancel, onRefresh, flash, ro, onEdit }) 
   );
 }
 
+/* Outgoing mail: the address documents, reports and reminders are sent from. A Gmail address and an
+   "app password" are enough; they are kept only on the server, checked before they are saved, and a test
+   email arrives at once. */
+export function MailCard({ server, flash, onServer }) {
+  const [st, setSt] = useState(null);
+  const [user, setUser] = useState('');
+  const [pass, setPass] = useState('');
+  const [host, setHost] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = () => fnCall({ action: 'smtp-status' }).then(setSt).catch(() => setSt({ err: true }));
+  useEffect(() => { if (cloud && server) load(); }, [!!server]);
+  if (!cloud || !server) return null;
+  const gmail = /@(gmail|googlemail)\.com$/i.test(user.trim());
+  const save = async (clear) => {
+    setBusy(true);
+    try { await fnCall({ action: 'smtp-set', ...(clear ? { clear: true } : { user: user.trim(), pass, host: host.trim() }) });
+          setPass(''); flash(clear ? 'הגדרות המייל הוסרו' : `המייל הוגדר: נשלח מייל בדיקה ל-${user.trim()}`); load(); onServer?.(); }
+    catch (e) { flash(e.message === 'smtp-login' ? 'ההתחברות נכשלה: בדוק את האימייל ואת סיסמת האפליקציה (16 תווים)' : e.message === 'smtp-host' ? 'למייל שאינו Gmail צריך גם שרת יוצא (SMTP)' : e.message === 'smtp-bad' ? 'צריך אימייל תקין וסיסמה' : 'השמירה נכשלה · ' + e.message); }
+    setBusy(false);
+  };
+  return (
+    <div data-tour="set-mail" className="mg-card mail-card">
+      <h3 style={{ marginTop: 0 }}>✉ מייל יוצא {st?.ready ? <span className="mg-chip ok">מוגדר · {st.user}</span> : st ? <span className="mg-chip warn">לא מוגדר</span> : null}</h3>
+      <p style={{ marginTop: 0, fontSize: 14 }}>ממנו נשלחים ללקוחות מסמכים, כרטסות ותזכורות, ואליך הדוחות.</p>
+      {st?.fromEnv ? <div className="mg-note">מוגדר בהגדרות האתר ב-Netlify ({st.user}). כדי לשנות, משנים שם.</div> : <>
+        <ol style={{ fontSize: 14, lineHeight: 1.8, paddingInlineStart: 18, marginTop: 0 }}>
+          <li>בחשבון גוגל: <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">סיסמאות לאפליקציות</a> (צריך אימות דו-שלבי פעיל).</li>
+          <li>שם: Tizon Finance ← "צור". מעתיקים את 16 התווים.</li>
+          <li>מדביקים כאן עם כתובת ה-Gmail ושומרים. הסיסמה נשמרת רק בשרת, ונשלח אליך מייל בדיקה.</li>
+        </ol>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
+          <div style={{ flex: '1 1 200px' }}><Field label="כתובת המייל"><input dir="ltr" type="email" value={user} onChange={e => setUser(e.target.value)} placeholder={st?.user || 'name@gmail.com'} /></Field></div>
+          <div style={{ flex: '1 1 180px' }}><Field label="סיסמת אפליקציה"><input dir="ltr" type="text" autoComplete="off" spellCheck={false} style={{ WebkitTextSecurity: 'disc' }} value={pass} onChange={e => setPass(e.target.value)} placeholder="xxxx xxxx xxxx xxxx" /></Field></div>
+          {user.trim() && !gmail && <div style={{ flex: '1 1 160px' }}><Field label="שרת יוצא (SMTP)"><input dir="ltr" value={host} onChange={e => setHost(e.target.value)} placeholder="smtp.example.com" /></Field></div>}
+          <button className="mg-btn mail-save" disabled={busy || !/@/.test(user) || pass.replace(/\s/g, '').length < 8} onClick={() => save(false)}>{busy ? 'בודק…' : 'שמור ובדוק'}</button>
+          {st?.ready && <button className="mg-btn ghost sm" disabled={busy} onClick={() => save(true)}>הסר</button>}
+        </div></>}
+    </div>
+  );
+}
+
 /* Settings: the server's key to the database, and each business's Z-Credit key. */
 export function PayCard({ server, books, user, flash, onServer }) {
   const mine = books.filter(b => (b.owners || []).includes(String(user.email || '').toLowerCase()));
@@ -442,7 +483,7 @@ export function PayCard({ server, books, user, flash, onServer }) {
               </div>))}
           </div>
           {admin && Object.values(st).some(x => x && (!x.mail || !x.sign)) && <div className="mg-note warn" style={{ marginTop: 8 }}>
-            כדי שהחשבונית תישלח ללקוח לבד צריך בשרת גם תעודת חתימה וגם הגדרות מייל (SMTP). בלעדיהן המסמך מופק, אבל שולחים אותו ידנית.</div>}
+            כדי שהחשבונית תישלח ללקוח לבד צריך תעודת חתימה ומייל יוצא (הגדרות ← ✉ מייל יוצא). בלעדיהם המסמך מופק, אבל שולחים אותו ידנית.</div>}
         </div>
       </>}
     </div>
