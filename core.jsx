@@ -35,7 +35,7 @@ import { HelpView, SettingsView, UsersView } from './lazy.jsx';
 import { BookForm, StoreLogin, TourOverlay, Welcome, WhatsNew, tourSteps } from './screens/shell.jsx';
 import { makeArchive } from './screens/unified.jsx';
 
-export const VERSION = '1.52.1';
+export const VERSION = '1.53.0';
 
 export const BUILD_DATE = '30.09.26';
 
@@ -1574,6 +1574,7 @@ tr.grp td .grp-t{float:left;direction:ltr}
 .cust-head{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.cust-head .mg-chip{font-size:14px;padding:4px 10px}
 .cust-contact{display:flex;gap:16px;flex-wrap:wrap;font-size:15px}.cust-contact a{color:var(--green);text-decoration:none;font-weight:600}
 .cust-tabs .mg-tab{padding:6px 14px;font-size:14.5px}
+.cust-docs tr.sel td{background:#f6efe1}
 .all-tbl td.go,.all-stats .mg-stat.go{cursor:pointer}.all-tbl td.go:hover{background:#f6efe1;text-decoration:underline}
 .all-stats .mg-stat.go:hover{box-shadow:0 0 0 2px var(--gold)}.all-tbl.flash{box-shadow:0 0 0 3px var(--gold);transition:box-shadow .3s}
 .menu-row{display:flex;align-items:center;cursor:grab;touch-action:none;user-select:none}.menu-row.drag{cursor:grabbing;background:#f6efe1;box-shadow:0 2px 10px rgba(0,0,0,.15);position:relative;z-index:2}
@@ -1748,6 +1749,7 @@ export const verCmp = (a, b) => {
 };
 
 export const CHANGES = [
+  { v: '1.53.0', date: '07.12.26', items: ['📨 שליחת כמה מסמכים ללקוח במייל אחד: בכרטיס הלקוח ← מסמכים ← בוחרים שנה (למשל 2025) ← מסמנים (או "בחר הכול") ← שלח. כל מסמך מצורף כ-PDF, חתום כשיש תעודה; מסמכים מ-iCount נשלחים כקישור לעותק שלהם ב-iCount. ליד כל מסמך רואים מתי נשלח.', 'בתפריט הצד: "גיבוי וענן" נקרא עכשיו ⚙️ הגדרות (הגיבוי והענן בפנים).'] },
   { v: '1.52.1', date: '07.12.26', items: ['⭐ סידור התפריט בגרירה (עכבר או אצבע) במקום חצים.'] },
   { v: '1.52.0', date: '07.12.26', items: ['⭐ סדר את התפריט (בתחתית תפריט הצד): מזיזים כל פריט למעלה או למטה ומסתירים מה שלא צריך. הסידור נשמר ועובר לכל המכשירים; "סדר ברירת מחדל" מחזיר את המקורי.', 'כל העסקים: לחיצה על הכנסות, הוצאות, רווח או מע״מ בטבלה פותחת את העסק ישר במסך הנכון. גם "מה דורש טיפול" פותח ישר את המסך המתאים (בנק, הוצאות, הכנסות).'] },
   { v: '1.51.1', date: '07.12.26', items: ['תפריט הצד מסודר מחדש: העסקים למעלה, אחריהם כל העסקים, ואז הכלים (חיפוש ושאלות, המאמן, מסלול השקה) והכללי.', 'כרטסת ללקוח בקלות: בכרטיס הלקוח ← כרטסת ← בוחרים שנה (למשל 2025) ← 💬 וואטסאפ, ✉ מייל או 🖨 PDF. גם בכרטסת המלאה נוספו כפתורי שנה ושליחה בוואטסאפ.'] },
@@ -1924,7 +1926,7 @@ export const CHANGES = [
 export const TOUR_CTX = {
   welcome: 'התחלה', all: 'כל העסקים', coach: 'המאמן הפיננסי', dash: 'סקירה', docs: 'מסמכים', customers: 'לקוחות', income: 'הכנסות',
   expenses: 'הוצאות', suppliers: 'ספקים', bank: 'בנק', vat: 'מע״מ', pay: 'לתשלום', bset: 'הגדרות העסק', paypages: 'דפי סליקה', pnl: 'רווח והפסד', tax: 'רשות המסים',
-  items: 'פריטים', ledger: 'כרטסת', export: 'ייצוא', import: 'ייבוא', settings: 'גיבוי וענן', users: 'משתמשים והרשאות', help: 'מדריך',
+  items: 'פריטים', ledger: 'כרטסת', export: 'ייצוא', import: 'ייבוא', settings: 'הגדרות', users: 'משתמשים והרשאות', help: 'מדריך',
 };
 
 export const BOOK_CTX = ['dash', 'docs', 'collect', 'segs', 'customers', 'items', 'ledger', 'income', 'expenses', 'suppliers', 'bank', 'vat', 'pnl', 'tax', 'export', 'import'];
@@ -1936,7 +1938,7 @@ export const TOURS = {
     { title: 'ברוך הבא ל-Tizon Finance', text: 'סיור של דקה. מעבירים שלבים עם "הבא" או עם החצים במקלדת, ויוצאים בכל רגע עם Esc.', since: '1.0.0' },
     { t: 'welcome-card', title: 'מתחילים מעסק', text: 'כל עסק הוא ספר נפרד, עם סוג עוסק ומע״מ משלו. אפשר להתחיל מהחנות, מהקליניקה או מכל עסק אחר.', since: '1.0.0' },
     { t: 'side-new', title: 'עוד עסק', text: 'מכאן מוסיפים עסקים בכל רגע.', since: '1.0.0' },
-    { t: 'side-settings', title: 'גיבוי וענן', text: 'בלי ענן הנתונים נשמרים בדפדפן הזה בלבד. כדאי לחבר ענן או לגבות לעיתים קרובות.', since: '1.0.0' },
+    { t: 'side-settings', title: 'הגדרות', text: 'בלי ענן הנתונים נשמרים בדפדפן הזה בלבד. כדאי לחבר ענן או לגבות לעיתים קרובות.', since: '1.0.0' },
     { t: 'help-btn', title: 'עזרה בכל מסך', text: 'הכפתור הזה מפעיל את ההדרכה של המסך שאתה נמצא בו.', since: '1.8.0' },
   ],
   all: [
@@ -1951,7 +1953,7 @@ export const TOURS = {
     { t: 'side-books', title: 'העסקים שלך', text: 'כל עסק בתפריט נפתח לספר משלו, עם לשוניות למסמכים, לקוחות, הכנסות ועוד.', since: '1.0.0' },
     { t: 'side-new', title: 'עסק חדש', text: 'מוסיפים עוד עסק בכל רגע.', since: '1.0.0' },
     { t: 'side-users', title: 'משתמשים והרשאות', text: 'מי נכנס לאיזה עסק: בעלים, מפיק מסמכים או צופה.', since: '1.7.0' },
-    { t: 'side-settings', title: 'גיבוי וענן', text: 'גיבוי, ענן, חתימה דיגיטלית, חיבור לחנות ורשות המסים.', since: '1.0.0' },
+    { t: 'side-settings', title: 'הגדרות', text: 'גיבוי, ענן, חתימה דיגיטלית, חיבור לחנות ורשות המסים.', since: '1.0.0' },
     { t: 'side-help', title: 'המדריך', text: 'כל ההדרכות במקום אחד, ורשימת השינויים בכל גרסה.', since: '1.8.0' },
     { t: 'help-btn', title: 'עזרה בכל מסך', text: 'הכפתור הזה מפעיל את ההדרכה של המסך שאתה נמצא בו. אחרי כל עדכון ההדרכה מציגה רק את מה שחדש.', since: '1.8.0' },
   ],
@@ -2391,7 +2393,7 @@ export function App() {
       {/* Phones and small tablets: a top bar, and the menu as a drawer. */}
       <header className="topbar">
         <button className="tb-menu" aria-label="תפריט" onClick={() => setNavOpen(true)}><span /><span /><span /></button>
-        <b className="tb-title">{book ? book.name : ({ all: 'כל העסקים', coach: 'המאמן הפיננסי', settings: 'גיבוי וענן', users: 'משתמשים והרשאות', help: 'מדריך' })[cur] || 'Tizon Finance'}</b>
+        <b className="tb-title">{book ? book.name : ({ all: 'כל העסקים', coach: 'המאמן הפיננסי', settings: 'הגדרות', users: 'משתמשים והרשאות', help: 'מדריך' })[cur] || 'Tizon Finance'}</b>
         <img className="tb-mark" src={MARK} alt="Tizon" />
       </header>
       {navOpen && <div className="side-dim" onClick={() => setNavOpen(false)} />}
@@ -2412,7 +2414,7 @@ export function App() {
             it('search', '🔎', 'חיפוש ושאלות', 'search', { sec: 'כלים', title: 'חיפוש ושאלות (Ctrl+K)' }),
             ...(owner ? [it('coach', '🎯', 'המאמן הפיננסי', 'coach', { sec: 'כלים', tour: 'side-coach' }), it('launch', '🚀', 'מסלול השקה', 'launch', { sec: 'כלים' })] : []),
             ...(cloud && owner ? [it('users', '👥', 'משתמשים והרשאות', 'users', { sec: 'כללי', tour: 'side-users' })] : []),
-            it('settings', cloud ? '☁️' : '💾', 'גיבוי וענן', 'settings', { sec: 'כללי', tour: 'side-settings' }),
+            it('settings', '⚙️', 'הגדרות', 'settings', { sec: 'כללי', tour: 'side-settings', title: 'הגדרות: גיבוי, ענן, חתימה, חנות ועוד' }),
             it('help', '📖', 'מדריך', 'help', { sec: 'כללי', tour: 'side-help' }),
           ];
           const m = menuPref || {}, order = m.order || [], hidden = new Set(m.hidden || []);
@@ -2624,7 +2626,7 @@ export const GLOSSARY = [
 export const PLACES = [
   { k: 'מסלול השקה', w: 'השקה רישום מעבר צ׳קליסט', text: 'הצעדים עד שהקליניקה עובדת על Tizon Finance.', go: { global: 'launch' } },
   { k: 'המאמן הפיננסי', w: 'מאמן יעד אוברדרפט תוכנית', text: 'יעדים, תזרים, אוברדרפט, הפרשות ותוכניות עם צ׳קליסט.', go: { global: 'coach' } },
-  { k: 'גיבוי וענן', w: 'גיבוי ענן חתימה דיגיטלית תעודה', text: 'גיבויים, חיבור לענן, חתימה דיגיטלית.', go: { global: 'settings' } },
+  { k: 'הגדרות', w: 'הגדרות גיבוי ענן חתימה דיגיטלית תעודה', text: 'גיבויים, חיבור לענן, חתימה דיגיטלית.', go: { global: 'settings' } },
   { k: 'משתמשים והרשאות', w: 'משתמשים הרשאות פקיד', text: 'מי רואה ומי מפיק בכל עסק.', go: { global: 'users' } },
   { k: 'דוחות יומי, שבועי וחודשי', w: 'דוח יומי שבועי חודשי מייל', text: 'הדוחות בחלון ובמייל, וההגדרות שלהם.', go: { tab: 'bset' } },
   { k: 'דפי סליקה', w: 'סליקה קישור תשלום זד קרדיט יופיי', text: 'קישור לתשלום בכרטיס; התשלום מפיק מסמך לבד.', go: { tab: 'paypages' } },
@@ -2654,7 +2656,7 @@ export const tourIndex = () => Object.entries(TOURS).flatMap(([ctx, steps]) => s
 
 export const CTX_NAME = { dash: 'סקירה', docs: 'מסמכים', collect: 'גבייה', customers: 'לקוחות', items: 'פריטים', ledger: 'כרטסת', income: 'הכנסות', expenses: 'הוצאות', suppliers: 'ספקים', bank: 'בנק',
   vat: 'מע״מ', paypages: 'סליקה', bset: 'הגדרות העסק', pay: 'לתשלום', pnl: 'רווח והפסד', tax: 'רשות המסים', export: 'ייצוא', import: 'ייבוא',
-  settings: 'גיבוי וענן', users: 'משתמשים', coach: 'המאמן', help: 'מדריך', all: 'כל העסקים', launch: 'מסלול השקה' };
+  settings: 'הגדרות', users: 'משתמשים', coach: 'המאמן', help: 'מדריך', all: 'כל העסקים', launch: 'מסלול השקה' };
 
 export const whereOf = (go) => go.global ? CTX_NAME[go.global] || '' : 'בעסק ← ' + (CTX_NAME[go.tab] || go.tab);
 

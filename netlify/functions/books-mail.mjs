@@ -1529,6 +1529,34 @@ var books_mail_default = async (req) => {
       }
       return json(200, { ok: true, sent, by: email, pdf: signed.toString("base64") });
     }
+    if (body.action === "docs-mail") {
+      /* Several documents to one customer in one email: each PDF signed when the certificate is set up. */
+      if (!mailReady()) return json(400, { error: "no-mail" });
+      const to = String(body.to || "").trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return json(400, { error: "bad-to" });
+      const files = Array.isArray(body.files) ? body.files.slice(0, 40) : [];
+      if (!files.length) return json(400, { error: "no-files" });
+      const canSign = (await signState()).sign, attachments = [];
+      let total = 0;
+      for (const f of files) {
+        const pdf = Buffer.from(String(f.pdf || ""), "base64");
+        if (pdf.length < 100) continue;
+        total += pdf.length;
+        if (total > 20 * 1024 * 1024) return json(400, { error: "too-big" });
+        const out = canSign ? await signPdf(pdf, { name: body.business, contact: body.businessEmail, reason: String(f.title || "") }) : pdf;
+        attachments.push({ filename: String(f.filename || "document.pdf"), content: out, contentType: "application/pdf" });
+      }
+      if (!attachments.length && !body.text) return json(400, { error: "no-files" });
+      await mailer().sendMail({
+        from: env("MAIL_FROM") || env("SMTP_USER"),
+        to,
+        replyTo: body.replyTo || void 0,
+        subject: String(body.subject || "\u05DE\u05E1\u05DE\u05DB\u05D9\u05DD"),
+        text: String(body.text || ""),
+        attachments
+      });
+      return json(200, { ok: true, sent: attachments.length, signed: canSign, by: email });
+    }
     if (body.action === "ita-status") {
       if (!itaReady()) return json(200, { configured: false });
       const t = await secrets().get(vatKey(body.vat), { type: "json" }).catch(() => null);

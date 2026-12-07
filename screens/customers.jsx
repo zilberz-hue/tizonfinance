@@ -1,7 +1,7 @@
 /* Tizon Finance · customers (split from App.jsx; see core.jsx for what is shared) */
 import React, { useState, useMemo, useEffect } from 'react';
 import { ShowMore, useLimit } from './book.jsx';
-import { balText, waPhone, searchNorm, Box, COLS, COL_GUESS, CUST_FIELDS, CUST_LABELS, DB, DOC_TYPES, Field, SRC_LABEL, ViewSwitch, archiveAdd, bookCol, bookKey, clean, cloud, custIdents, d10, delBook, digitsOf, docTitle, downloadCSV, fmt, fnCall, grid, heDate, isPaidOrder, loadBook, matchCust, nameToks, normEmail, normName, normPhone, normTax, r2, roleOf, row, splitLine, storeAddCustomer, storeRead, storeUser, storeViaServer, todayIso, uid, withTimeout } from '../core.jsx';
+import { b64, docPDF, pdfName, saveBytes, balText, waPhone, searchNorm, Box, COLS, COL_GUESS, CUST_FIELDS, CUST_LABELS, DB, DOC_TYPES, Field, SRC_LABEL, ViewSwitch, archiveAdd, bookCol, bookKey, clean, cloud, custIdents, d10, delBook, digitsOf, docTitle, downloadCSV, fmt, fnCall, grid, heDate, isPaidOrder, loadBook, matchCust, nameToks, normEmail, normName, normPhone, normTax, r2, roleOf, row, splitLine, storeAddCustomer, storeRead, storeUser, storeViaServer, todayIso, uid, withTimeout } from '../core.jsx';
 import { customerMoves, ledgerHTML, ledgerMsg, planItems, withBalance } from './ledgers.jsx';
 import { importedDoc } from './unified.jsx';
 import { SearchPick, openOf, printHTML } from './docs.jsx';
@@ -467,7 +467,7 @@ export function DupFinder({ list, activity, cols, patch, flash, onClose }) {
 }
 
 /* ---------------------------------------------------------- the list */
-export function CustomersTab({ book, data, cols, patch, flash, ro, role = 'owner', onReload, onStoreLogin, onLedger, openReq }) {
+export function CustomersTab({ book, data, cols, patch, flash, ro, role = 'owner', onReload, onStoreLogin, onLedger, openReq, server, onSentDoc }) {
   const list = data.customers || [];
   const [q, setQ] = useState('');
   const [src, setSrc] = useState('');
@@ -626,7 +626,7 @@ export function CustomersTab({ book, data, cols, patch, flash, ro, role = 'owner
 
       {imp && <CustomerImport list={list} col={cols.customers} flash={flash} onDone={onReload} onClose={() => setImp(false)} />}
       {edit && <CustomerForm rec={edit} onClose={() => setEdit(null)} onSave={async (c) => { if (await saveOne(c)) { setEdit(null); } }} />}
-      {card && <CustCard card={card} act={activity[card.id]} docs={data.documents || []} book={book} role={role}
+      {card && <CustCard card={card} act={activity[card.id]} docs={data.documents || []} book={book} role={role} server={server} flash={flash} onSentDoc={onSentDoc} ro={ro}
                          onEdit={() => { setEdit(card); setCard(null); }} onLedger={onLedger ? () => { onLedger(card); setCard(null); } : null}
                          onDel={() => del(card)} onClose={() => setCard(null)} />}
     </>
@@ -651,7 +651,7 @@ export function CustSearch({ customers, onPick }) {
 
 /* A customer's page, the way iCount shows it: name and balance at the top,
    phone, WhatsApp and email one tap away, then details / documents / ledger. */
-export function CustCard({ card, act, docs, book, role, onEdit, onLedger, onDel, onClose }) {
+export function CustCard({ card, act, docs, book, role, onEdit, onLedger, onDel, onClose, server, flash, onSentDoc, ro }) {
   const [tab, setTab] = useState('info');
   const ds = act?.ds || [], os = act?.os || [];
   const bal = r2(ds.filter(d => ['305', '300'].includes(d.type) && !d.cancelled).reduce((a, d) => a + (openOf(d, docs) || 0), 0));
@@ -682,12 +682,94 @@ export function CustCard({ card, act, docs, book, role, onEdit, onLedger, onDel,
       {tab === 'info' && (info.length ? <div style={{ ...grid, fontSize: 14 }}>
         {info.map(k => <div key={k}><div style={{ color: 'var(--muted)', fontSize: 12 }}>{CUST_LABELS[k]}</div><b>{card[k]}</b></div>)}</div>
         : <div className="mg-empty">אין פרטים נוספים. <button className="mg-linkish" onClick={onEdit}>להוסיף</button></div>)}
-      {tab === 'docs' && <div className="mg-tblwrap"><table className="mg-tbl">
-        <thead><tr><th>תאריך</th><th>מה</th><th>סה״כ</th></tr></thead>
-        <tbody>{rows.map((x, i) => <tr key={i}><td>{heDate(x.date)}</td><td>{x.what}</td><td>{fmt(x.total)}</td></tr>)}
-          {!rows.length && <tr><td colSpan={3}><div className="mg-empty">אין עדיין פעילות.</div></td></tr>}</tbody></table></div>}
+      {tab === 'docs' && <CustDocs card={card} ds={ds} os={os} docs={docs} book={book} server={server} flash={flash} onSentDoc={onSentDoc} ro={ro} />}
       {tab === 'ledger' && <CustStatement card={card} docs={docs} book={book} onFull={onLedger} />}
     </Box>
+  );
+}
+
+/* The customer's documents: a year in one tap, tick what to send (or all), and
+   one email carries them all as PDFs (signed when the certificate is set up).
+   Documents brought in from iCount go as links to iCount's own copy. */
+export function CustDocs({ card, ds, os, docs, book, server, flash, onSentDoc, ro }) {
+  const y = Number(todayIso().slice(0, 4));
+  const [yr, setYr] = useState(String(y));
+  const [sel, setSel] = useState(() => new Set());
+  const [to, setTo] = useState(card.email || '');
+  const [busy, setBusy] = useState('');
+  const inYr = (date) => yr === 'all' || String(date || '').startsWith(yr);
+  const list = ds.filter(d => inYr(d.date)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.number).localeCompare(String(a.number)));
+  const orders = os.filter(o => inYr(d10(o.paidAt) || d10(o.createdIso) || d10(o.createdAt)));
+  const own = (d) => d.series !== 'import';
+  const canPick = (d) => own(d) || !!d.icountPdf;
+  const pickable = list.filter(canPick);
+  const allOn = pickable.length > 0 && pickable.every(d => sel.has(d.id));
+  const tog = (id) => setSel(x => { const n = new Set(x); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const chosen = list.filter(d => sel.has(d.id));
+  const mailOk = !!(cloud && server?.mail);
+  const send = async () => {
+    const addr = to.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) { flash('כתובת האימייל לא תקינה'); return; }
+    const files = [], links = [];
+    try {
+      const mine = chosen.filter(own);
+      for (let i = 0; i < mine.length; i++) {
+        setBusy(`מכין PDF ${i + 1} / ${mine.length}…`);
+        const d = mine[i];
+        const raw = await docPDF(book, d, (d.printCount || 0) > 0, server?.cert || { name: book.legalName || book.name });
+        files.push({ d, pdf: b64(raw), filename: pdfName(d), title: docTitle(d), size: raw.byteLength || raw.length || 0 });
+      }
+      chosen.filter(d => !own(d)).forEach(d => links.push(`${docTitle(d)} · ${heDate(d.date)} · ${fmt(d.total)}: ${d.icountPdf}`));
+      /* A request to the server holds about 6 MB: big batches go as a few emails. */
+      const parts = []; let cur = [], size = 0;
+      files.forEach(f => { const n = f.pdf.length; if (cur.length && size + n > 4.5e6) { parts.push(cur); cur = []; size = 0; } cur.push(f); size += n; });
+      if (cur.length || !parts.length) parts.push(cur);
+      const biz = book.legalName || book.name, period = yr === 'all' ? '' : ` · ${yr}`;
+      for (let i = 0; i < parts.length; i++) {
+        setBusy(`שולח${parts.length > 1 ? ` (${i + 1} / ${parts.length})` : ''}…`);
+        const p = parts[i];
+        const lines = p.map(f => `• ${f.title} · ${heDate(f.d.date)} · ${fmt(f.d.total)}`).join('\n');
+        const text = `שלום ${card.name},\n\nמצורפים המסמכים שלך אצלנו${period}:\n${lines}${i === 0 && links.length ? `\n\nמסמכים מ-iCount (קישור לכל אחד):\n${links.join('\n')}` : ''}\n\nתודה,\n${biz}`;
+        await fnCall({ action: 'docs-mail', to: addr, replyTo: book.email || '', business: biz, businessEmail: book.email || '',
+          subject: `המסמכים שלך${period} · ${biz}${parts.length > 1 ? ` (${i + 1}/${parts.length})` : ''}`, text,
+          files: p.map(f => ({ pdf: f.pdf, filename: f.filename, title: f.title })) });
+      }
+      for (const f of files) await onSentDoc?.(f.d, addr);
+      flash(`נשלחו ${chosen.length} מסמכים ל-${addr}`); setSel(new Set());
+    } catch (e) {
+      flash(e.message === 'no-mail' ? 'שליחת מייל לא מוגדרת בשרת' : 'השליחה נכשלה · ' + (e.message || ''));
+    }
+    setBusy('');
+  };
+  const download = async () => {
+    for (const d of chosen.filter(own)) { setBusy('מכין PDF…'); try { saveBytes(pdfName(d), await docPDF(book, d, true, null), 'application/pdf'); } catch { /* next */ } }
+    chosen.filter(d => !own(d)).forEach(d => window.open(d.icountPdf, '_blank'));
+    setBusy('');
+  };
+  return (
+    <div className="cust-docs">
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+        {[String(y), String(y - 1), String(y - 2), 'all'].map(k => <button key={k} className={'mg-tab sm' + (yr === k ? ' on' : '')} onClick={() => { setYr(k); setSel(new Set()); }}>{k === 'all' ? 'הכול' : k}</button>)}
+      </div>
+      <div className="mg-tblwrap" style={{ maxHeight: 300, overflow: 'auto' }}><table className="mg-tbl">
+        <thead><tr><th style={{ width: 34 }}><input type="checkbox" className="sel-all" style={{ width: 'auto' }} checked={allOn} disabled={!pickable.length}
+          onChange={() => setSel(allOn ? new Set() : new Set(pickable.map(d => d.id)))} title="בחר הכול" /></th><th>תאריך</th><th>מסמך</th><th>סה״כ</th><th>נשלח</th></tr></thead>
+        <tbody>
+          {list.map(d => <tr key={d.id} className={sel.has(d.id) ? 'sel' : ''} onClick={() => canPick(d) && tog(d.id)} style={{ cursor: canPick(d) ? 'pointer' : 'default' }}>
+            <td><input type="checkbox" style={{ width: 'auto' }} checked={sel.has(d.id)} disabled={!canPick(d)} readOnly title={canPick(d) ? '' : 'מסמך מיובא בלי קובץ'} /></td>
+            <td>{heDate(d.date)}</td><td>{docTitle(d)}{d.cancelled ? ' · בוטל' : ''}</td><td>{fmt(d.type === '330' ? -d.total : d.total)}</td>
+            <td style={{ fontSize: 12.5, color: 'var(--green)' }}>{d.sentAt ? `✓ ${heDate(d10(d.sentAt))}` : ''}</td></tr>)}
+          {orders.map(o => <tr key={'o' + o.id} style={{ color: 'var(--muted)' }}><td></td><td>{heDate(d10(o.paidAt) || d10(o.createdIso) || d10(o.createdAt))}</td>
+            <td>הזמנה בחנות {o.code || o.id} · {isPaidOrder(o) ? 'שולמה' : 'לא שולמה'}</td><td>{fmt(Number(o.total) || 0)}</td><td></td></tr>)}
+          {!list.length && !orders.length && <tr><td colSpan={5}><div className="mg-empty">אין מסמכים ב{yr === 'all' ? 'כרטיס' : '-' + yr}.</div></td></tr>}
+        </tbody></table></div>
+      {!ro && <div className="docs-send" style={{ display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap', marginTop: 10 }}>
+        <div style={{ flex: '1 1 220px' }}><Field label="שליחה לאימייל"><input dir="ltr" value={to} onChange={e => setTo(e.target.value)} placeholder="name@example.com" /></Field></div>
+        <button className="mg-btn send-docs" disabled={!chosen.length || !!busy || !mailOk} onClick={send}>{busy || `✉ שלח ${chosen.length || ''} מסמכים`}</button>
+        <button className="mg-btn ghost" disabled={!chosen.length || !!busy} onClick={download}>⬇ PDF</button>
+      </div>}
+      {!mailOk && <div className="mg-hint" style={{ marginTop: 6 }}>שליחת מייל מהשרת לא מוגדרת: אפשר להוריד PDF ולצרף ידנית.</div>}
+    </div>
   );
 }
 
