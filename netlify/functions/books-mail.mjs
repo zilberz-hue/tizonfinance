@@ -1689,7 +1689,7 @@ var books_mail_default = async (req) => {
       adminCache = null;
       return json(200, { ok: true, project: j.project_id, account: j.client_email });
     }
-    if (["pay-create", "pay-status", "zc-key", "up-key", "pay-confirm"].includes(body.action)) {
+    if (["pay-create", "pay-status", "zc-key", "up-key", "up-from-store", "pay-confirm"].includes(body.action)) {
       const db = await adminDb();
       const bookId = String(body.book || "");
       const book = /^[\w-]{1,80}$/.test(bookId) ? await db.get(`books/${bookId}`) : null;
@@ -1710,6 +1710,30 @@ var books_mail_default = async (req) => {
         if (key.length < 8 || key.length > 300) return json(400, { error: "key" });
         await secrets().setJSON("zc:" + bookId, { key, by: email, at: (/* @__PURE__ */ new Date()).toISOString() });
         return json(200, { ok: true, zcredit: true });
+      }
+      if (body.action === "up-from-store") {
+        /* The store's own uPay account (the one its checkout already uses), read with the
+           owner's store login and kept here as this business's uPay details. Read only:
+           nothing in the store changes. */
+        if (role !== "owner") return json(403, { error: "owners only" });
+        const tenant = tenantId(book.tenant);
+        if (!tenant) return json(400, { error: "no-store" });
+        const tok = await storeId();
+        const readDoc = async (id) => {
+          const r = await (fetchOverride || fetch)(FS(`tenants/${tenant}/store/${id}`), { headers: { authorization: "Bearer " + tok } });
+          if (r.status === 404) return {};
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw Object.assign(new Error("store-" + String(j.error?.status || r.status).toLowerCase()), { status: 502 });
+          return fromFields(j.fields || {});
+        };
+        const car = await readDoc("site:carriers"), pub = await readDoc("site:payments").catch(() => ({}));
+        const u = car.upay || {}, pu = pub.upay || {};
+        const isEm = (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v || "").trim());
+        const em = [u.email, pu.email, pu.invoice].map((v) => String(v || "").trim().toLowerCase()).find(isEm) || "";
+        const key = String(u.apiKey || "").trim();
+        if (!em) return json(400, { error: "store-no-upay" });
+        await secrets().setJSON("up:" + bookId, { email: em, key, by: email, from: "store:" + tenant, at: (/* @__PURE__ */ new Date()).toISOString() });
+        return json(200, { ok: true, upay: true, email: em, key: !!key, maxPayments: Number(pu.maxPayments) || 0 });
       }
       if (body.action === "up-key") {
         if (role !== "owner") return json(403, { error: "owners only" });

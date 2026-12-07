@@ -381,6 +381,13 @@ export function PayCard({ server, books, user, flash, onServer }) {
     catch (e) { flash('השמירה נכשלה · ' + (e.message === 'key' ? 'צריך אימייל תקין (ומפתח, אם יש, של 6 תווים לפחות)' : e.message)); }
     setBusy('');
   };
+  /* The store's checkout already has a uPay account: the same details here, in one tap (read only from the store). */
+  const fromStore = async (b) => {
+    setBusy('up:' + b.id);
+    try { const r = await fnCall({ action: 'up-from-store', book: b.id }); flash(`פרטי יופיי הועתקו מהחנות: ${r.email}${r.key ? ' · עם מפתח API' : ' · בלי מפתח API (אישור ידני אחרי תשלום)'}`); load(); }
+    catch (e) { flash(e.message === 'store-no-upay' ? 'בחנות לא מוגדר חשבון יופיי' : e.message === 'no-store' ? 'העסק לא מקושר לחנות' : /^HTTP 4/.test(e.message) ? 'השרת עדיין בגרסה ישנה: אחרי העלאת הגרסה אפשר לנסות שוב' : 'ההעתקה נכשלה · ' + e.message); }
+    setBusy('');
+  };
   const load = () => mine.forEach(b => fnCall({ action: 'pay-status', book: b.id }).then(r => setSt(x => ({ ...x, [b.id]: r }))).catch(() => {}));
   useEffect(() => { if (cloud && admin) load(); }, [admin, books.length]);
   const uploadSA = async (file) => {
@@ -431,6 +438,7 @@ export function PayCard({ server, books, user, flash, onServer }) {
                        value={ups[b.id]?.key || ''} onChange={e => setUps(x => ({ ...x, [b.id]: { ...(x[b.id] || {}), key: e.target.value } }))} />
                 <button className="mg-btn sm" disabled={busy === 'up:' + b.id || !(ups[b.id]?.email || (ups[b.id]?.key || '').trim()) || !/@/.test(ups[b.id]?.email || st[b.id]?.upayEmail || '')} onClick={() => saveUp(b)}>שמור</button>
                 {st[b.id]?.upay && <button className="mg-btn ghost sm" disabled={busy === 'up:' + b.id} onClick={() => saveUp(b, true)}>הסר</button>}
+                {b.tenant && <button className="mg-btn ghost sm up-from-store" disabled={busy === 'up:' + b.id} onClick={() => fromStore(b)}>📥 העתק מהחנות</button>}
               </div>))}
           </div>
           {admin && Object.values(st).some(x => x && (!x.mail || !x.sign)) && <div className="mg-note warn" style={{ marginTop: 8 }}>
