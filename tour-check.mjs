@@ -13,7 +13,8 @@ const block = (name) => { const i = src.indexOf(`const ${name} = `); if (i < 0) 
 
 const tours = block('TOURS');
 if (!tours) errors.push('TOURS not found');
-const anchors = new Set([...src.matchAll(/data-tour="([a-z0-9-]+)"/g)].map(m => m[1]));
+/* Anchors written in place (data-tour="x"), and the side menu's, which are given as tour: 'x' on its items. */
+const anchors = new Set([...src.matchAll(/data-tour="([a-z0-9-]+)"/g), ...src.matchAll(/\btour: '([a-z0-9-]+)'/g)].map(m => m[1]));
 const used = new Set();
 let ctx = '', steps = 0;
 for (const line of tours.split('\n')) {

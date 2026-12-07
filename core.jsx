@@ -35,7 +35,7 @@ import { HelpView, SettingsView, UsersView } from './lazy.jsx';
 import { BookForm, StoreLogin, TourOverlay, Welcome, WhatsNew, tourSteps } from './screens/shell.jsx';
 import { makeArchive } from './screens/unified.jsx';
 
-export const VERSION = '1.51.1';
+export const VERSION = '1.52.0';
 
 export const BUILD_DATE = '30.09.26';
 
@@ -58,7 +58,7 @@ export const lsSet = (k, v) => { localStorage.setItem(k, JSON.stringify(v)); if 
    send them twice). They are also kept in this browser, so everything keeps
    working offline. The device lock (PIN) follows too, so every device asks
    for the same code. The store is linked for every device on the server. */
-export const SYNCED = ['tzbooks_coach', 'tzbooks_software', 'tzbooks_archive', 'tzbooks_autobk', 'tzbooks_lastbackup', 'tzbooks_tours', 'tzbooks_seen_version', 'tzbooks_pin', 'tzbooks_taxprofile', 'tzbooks_launch', 'tzbooks_plandone'];
+export const SYNCED = ['tzbooks_coach', 'tzbooks_software', 'tzbooks_archive', 'tzbooks_autobk', 'tzbooks_lastbackup', 'tzbooks_tours', 'tzbooks_seen_version', 'tzbooks_pin', 'tzbooks_taxprofile', 'tzbooks_launch', 'tzbooks_plandone', 'tzbooks_menu'];
 
 /* Removed on one device, removed on all: kept in the cloud as false. */
 export const lsDel = (k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } if (SYNCED.includes(k)) prefPush(k, false); };
@@ -1574,6 +1574,11 @@ tr.grp td .grp-t{float:left;direction:ltr}
 .cust-head{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.cust-head .mg-chip{font-size:14px;padding:4px 10px}
 .cust-contact{display:flex;gap:16px;flex-wrap:wrap;font-size:15px}.cust-contact a{color:var(--green);text-decoration:none;font-weight:600}
 .cust-tabs .mg-tab{padding:6px 14px;font-size:14.5px}
+.all-tbl td.go,.all-stats .mg-stat.go{cursor:pointer}.all-tbl td.go:hover{background:#f6efe1;text-decoration:underline}
+.all-stats .mg-stat.go:hover{box-shadow:0 0 0 2px var(--gold)}.all-tbl.flash{box-shadow:0 0 0 3px var(--gold);transition:box-shadow .3s}
+.menu-row{display:flex;align-items:center;cursor:default}.menu-row.off{opacity:.45}
+.menu-ctl{margin-inline-start:auto;display:flex;gap:2px}.menu-ctl button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 6px;cursor:pointer;font-size:12px}
+.menu-edit{padding:8px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.menu-edit .mg-linkish{font-size:13px;color:var(--muted)}
 .cust-search{margin:-4px 0 14px;max-width:560px}.cust-search input{font-size:16px;padding:11px 14px;border-radius:12px}
 
 /* The side bar, compact: a small logo, icons, and a fold to a narrow strip (computers). */
@@ -1742,6 +1747,7 @@ export const verCmp = (a, b) => {
 };
 
 export const CHANGES = [
+  { v: '1.52.0', date: '07.12.26', items: ['⭐ סדר את התפריט (בתחתית תפריט הצד): מזיזים כל פריט למעלה או למטה ומסתירים מה שלא צריך. הסידור נשמר ועובר לכל המכשירים; "סדר ברירת מחדל" מחזיר את המקורי.', 'כל העסקים: לחיצה על הכנסות, הוצאות, רווח או מע״מ בטבלה פותחת את העסק ישר במסך הנכון. גם "מה דורש טיפול" פותח ישר את המסך המתאים (בנק, הוצאות, הכנסות).'] },
   { v: '1.51.1', date: '07.12.26', items: ['תפריט הצד מסודר מחדש: העסקים למעלה, אחריהם כל העסקים, ואז הכלים (חיפוש ושאלות, המאמן, מסלול השקה) והכללי.', 'כרטסת ללקוח בקלות: בכרטיס הלקוח ← כרטסת ← בוחרים שנה (למשל 2025) ← 💬 וואטסאפ, ✉ מייל או 🖨 PDF. גם בכרטסת המלאה נוספו כפתורי שנה ושליחה בוואטסאפ.'] },
   { v: '1.51.0', date: '07.12.26', items: ['◻ מצב פשוט: 5 לשוניות במקום 18. 🏠 בית, 🧾 מסמכים (כולל סליקה וגבייה), 👥 לקוחות (כולל פריטים), 💸 הוצאות (כולל ספקים ובנק), 📊 דוחות (מע״מ, רווח והפסד, כרטסת, ייצוא ועוד). בתוך כל לשונית יש שורת לשוניות קטנות. שום דבר לא נמחק, ו"☰ כל הלשוניות" מחזיר את הרשימה המלאה.', 'הפקת מסמך מהירה יותר: ללקוח קיים לא מוצגים שדות בכלל; ללקוח חדש רק טלפון ואימייל (ח.פ. וכתובת בלחיצה). אמצעי התשלום בלחיצה אחת, והתוכנה זוכרת את האחרון. ניכוי במקור והערה נפתחים רק כשצריך.', 'הגדרות: רק 6 השורות של היום-יום. השאר תחת "הגדרות מתקדמות".', 'כרטיס לקוח כמו ב-iCount: שם, יתרה ומחזור למעלה; טלפון, וואטסאפ ואימייל בלחיצה; לשוניות פרטי הלקוח, מסמכים וכרטסת. רשימת הלקוחות מצומצמת לשם, טלפון, אימייל, מחזור ופעילות אחרונה.', '🔍 שורת חיפוש לקוח בראש כל עסק, כמו ב-iCount: מקלידים שם, טלפון, אימייל או ח.פ., ובחירה פותחת מיד את כרטיס הלקוח.'] },
   { v: '1.50.1', date: '06.12.26', items: ['🌙 המשיכה האוטומטית מ-iCount עברה ל-21:30 בערב, מהיום.'] },
@@ -2146,6 +2152,8 @@ export function App() {
   /* Guided tours: which screen is showing, and whether its tour should run. */
   const [bookTab, setBookTab] = useState(null);
   const [navOpen, setNavOpen] = useState(false);
+  const [menuPref, setMenuPref] = useState(() => lsGet('tzbooks_menu', {}) || {});
+  const [menuEdit, setMenuEdit] = useState(false);
   /* On a computer the side bar can fold to a narrow strip of icons; remembered on this device. */
   const [mini, setMini] = useState(() => { try { return localStorage.getItem('tzbooks_side_mini') === '1'; } catch { return false; } });
   const toggleMini = () => setMini(m => { try { localStorage.setItem('tzbooks_side_mini', m ? '0' : '1'); } catch {} return !m; });
@@ -2390,31 +2398,47 @@ export function App() {
           <span className="brand-t"><b>Tizon Finance</b><small>הנהלת חשבונות וליווי פיננסי</small></span>
           <button className="side-fold" onClick={toggleMini} title={mini ? 'הרחב את התפריט' : 'כווץ את התפריט'} aria-label={mini ? 'הרחב את התפריט' : 'כווץ את התפריט'}>{mini ? '«' : '»'}</button>
         </div>
-        <div data-tour="side-books" className="sec">העסקים</div>
-        {(books || []).map(b => (
-          <button key={b.id} className={'bk' + (cur === b.id ? ' on' : '') + (b.mergedInto ? ' merged' : '')} onClick={() => setCur(b.id)} title={b.mergedInto ? `${b.name} (אוחד)` : b.name}>
-            <span className="ic bk-ini" style={{ background: b.color || '#2f7d5b' }}>{ini(b.name)}</span><span className="lbl">{b.name}</span>
-          </button>
-        ))}
-        <button data-tour="side-new" className="bk" onClick={() => setBookForm({})} style={{ color: 'var(--gold)', fontWeight: 700 }} title="עסק חדש"><span className="ic">＋</span><span className="lbl">עסק חדש</span></button>
-        <button className={'bk' + (cur === 'all' ? ' on' : '')} onClick={() => setCur('all')} title="כל העסקים">
-          <span className="ic">▦</span><span className="lbl">כל העסקים</span></button>
-        {/* Tools: after the businesses, which are what is opened every day. */}
-        <div className="sec">כלים</div>
-        <button className={'bk' + (cur === 'search' ? ' on' : '')} onClick={() => setCur('search')} title="חיפוש ושאלות (Ctrl+K)">
-          <span className="ic">🔎</span><span className="lbl">חיפוש ושאלות</span></button>
-        {(books || []).some(b => roleOf(b, user.email) === 'owner') && <button data-tour="side-coach" className={'bk' + (cur === 'coach' ? ' on' : '')} onClick={() => setCur('coach')} title="המאמן הפיננסי">
-          <span className="ic">🎯</span><span className="lbl">המאמן הפיננסי</span></button>}
-        {(books || []).some(b => roleOf(b, user.email) === 'owner') && <button className={'bk' + (cur === 'launch' ? ' on' : '')} onClick={() => setCur('launch')} title="מסלול השקה">
-          <span className="ic">🚀</span><span className="lbl">מסלול השקה</span></button>}
-        <div className="sec">כללי</div>
-        {cloud && (books || []).some(b => roleOf(b, user.email) === 'owner') && (
-          <button data-tour="side-users" className={'bk' + (cur === 'users' ? ' on' : '')} onClick={() => setCur('users')} title="משתמשים והרשאות">
-            <span className="ic">👥</span><span className="lbl">משתמשים והרשאות</span></button>)}
-        <button data-tour="side-settings" className={'bk' + (cur === 'settings' ? ' on' : '')} onClick={() => setCur('settings')} title="גיבוי וענן">
-          <span className="ic">{cloud ? '☁️' : '💾'}</span><span className="lbl">גיבוי וענן</span></button>
-        <button data-tour="side-help" className={'bk' + (cur === 'help' ? ' on' : '')} onClick={() => setCur('help')} title="מדריך">
-          <span className="ic">📖</span><span className="lbl">מדריך</span></button>
+        {/* The menu, in the order the user chose (⭐ סדר את התפריט): every item can move up or down or be hidden.
+            Until they arrange it, the default: businesses, all businesses, tools, general. */}
+        {(() => {
+          const owner = (books || []).some(b => roleOf(b, user.email) === 'owner');
+          const it = (id, ic, lbl, go, extra = {}) => ({ id, ic, lbl, go, ...extra });
+          const items = [
+            ...(books || []).map(b => it('b:' + b.id, <span className="ic bk-ini" style={{ background: b.color || '#2f7d5b' }}>{ini(b.name)}</span>, b.name, b.id, { book: b, sec: 'העסקים' })),
+            it('all', '▦', 'כל העסקים', 'all', { sec: 'העסקים' }),
+            it('search', '🔎', 'חיפוש ושאלות', 'search', { sec: 'כלים', title: 'חיפוש ושאלות (Ctrl+K)' }),
+            ...(owner ? [it('coach', '🎯', 'המאמן הפיננסי', 'coach', { sec: 'כלים', tour: 'side-coach' }), it('launch', '🚀', 'מסלול השקה', 'launch', { sec: 'כלים' })] : []),
+            ...(cloud && owner ? [it('users', '👥', 'משתמשים והרשאות', 'users', { sec: 'כללי', tour: 'side-users' })] : []),
+            it('settings', cloud ? '☁️' : '💾', 'גיבוי וענן', 'settings', { sec: 'כללי', tour: 'side-settings' }),
+            it('help', '📖', 'מדריך', 'help', { sec: 'כללי', tour: 'side-help' }),
+          ];
+          const m = menuPref || {}, order = m.order || [], hidden = new Set(m.hidden || []);
+          const custom = order.length > 0;
+          const pos = (x) => { const i = order.indexOf(x.id); return i < 0 ? 1000 + items.indexOf(x) : i; };
+          const list = custom ? [...items].sort((a, b) => pos(a) - pos(b)) : items;
+          const save = (n) => { setMenuPref(n); lsSet('tzbooks_menu', n); };
+          const move = (id, d) => { const ids = list.map(x => x.id), i = ids.indexOf(id), j = i + d; if (j < 0 || j >= ids.length) return;
+            [ids[i], ids[j]] = [ids[j], ids[i]]; save({ ...m, order: ids }); };
+          const hide = (id) => { const h = new Set(hidden); h.has(id) ? h.delete(id) : h.add(id); save({ ...m, order: list.map(x => x.id), hidden: [...h] }); };
+          const out = []; let sec = null;
+          list.forEach(x => {
+            if (!menuEdit && hidden.has(x.id) && cur !== x.go) return;
+            if (!custom && x.sec !== sec) { sec = x.sec; out.push(<div key={'s:' + sec} data-tour={sec === 'העסקים' ? 'side-books' : undefined} className="sec">{sec}</div>); }
+            if (menuEdit) out.push(<div key={x.id} className={'bk menu-row' + (hidden.has(x.id) ? ' off' : '')}>
+              <span className="ic">{x.ic}</span><span className="lbl">{x.lbl}</span>
+              <span className="menu-ctl"><button onClick={() => move(x.id, -1)} aria-label="למעלה">▲</button><button onClick={() => move(x.id, 1)} aria-label="למטה">▼</button>
+                <button onClick={() => hide(x.id)} title={hidden.has(x.id) ? 'הצג' : 'הסתר'}>{hidden.has(x.id) ? '🙈' : '👁'}</button></span></div>);
+            else out.push(<button key={x.id} data-tour={x.tour} className={'bk' + (cur === x.go ? ' on' : '') + (x.book?.mergedInto ? ' merged' : '')} onClick={() => setCur(x.go)}
+              title={x.book?.mergedInto ? `${x.lbl} (אוחד)` : (x.title || x.lbl)}>{typeof x.ic === 'string' ? <span className="ic">{x.ic}</span> : x.ic}<span className="lbl">{x.lbl}</span></button>);
+          });
+          return <>{custom && !menuEdit && <div data-tour="side-books" className="sec">⭐ התפריט שלי</div>}
+            {menuEdit && <div className="sec">⭐ סדר את התפריט: ▲▼ להזזה, 👁 להסתרה</div>}
+            {out}
+            {!menuEdit && <button data-tour="side-new" className="bk" onClick={() => setBookForm({})} style={{ color: 'var(--gold)', fontWeight: 700 }} title="עסק חדש"><span className="ic">＋</span><span className="lbl">עסק חדש</span></button>}
+            <div className="menu-edit">{menuEdit ? <><button className="mg-btn sm" onClick={() => setMenuEdit(false)}>✓ סיום</button>
+              {custom && <button className="mg-linkish" onClick={() => { save({}); }}>סדר ברירת מחדל</button>}</>
+              : <button className="mg-linkish lbl" onClick={() => setMenuEdit(true)} title="סדר את התפריט">⭐ סדר את התפריט</button>}</div></>;
+        })()}
         <div className="foot">
           <small className="lbl">{cloud ? user.email : 'נשמר במחשב הזה'}</small>
           <div className="foot-a">
@@ -2456,7 +2480,7 @@ export function App() {
           const seen = books.filter(b => roleOf(b, user.email) !== 'clerk' && !b.mergedInto);
           return seen.length
             ? <><DupCard books={books} user={user} flash={flash} onDone={() => { setDatas({}); refreshBooks(); }} />
-                <AllView books={seen} datas={datas} loading={loading} onOpen={setCur} onStoreLogin={() => setStoreLogin(true)} /></>
+                <AllView books={seen} datas={datas} loading={loading} onOpen={(id, tab) => { setCur(id); if (tab) setTabReq({ book: id, k: tab }); }} onStoreLogin={() => setStoreLogin(true)} /></>
             : <div className="mg-card" style={{ maxWidth: 560 }}><h3 style={{ marginTop: 0 }}>שלום {user.email}</h3>
                 <p>יש לך הרשאה להפיק מסמכים בעסקים שבתפריט. בחר עסק כדי להתחיל.</p></div>;
         })()}

@@ -310,13 +310,20 @@ export function AllView({ books, datas, loading, onOpen, onStoreLogin }) {
     if (r.d.storeLogin) out.push({ r, t: 'מקושר לחנות, אבל עוד לא התחברת אליה במכשיר הזה.', login: true });
     if (r.d.storeErr) out.push({ r, t: r.d.storeErr, bad: true });
     if (r.d.errors?.length) out.push({ r, t: 'חלק מהנתונים לא נטענו. בדוק את חוקי ה-Firestore.', bad: true });
-    if (r.a.noDocOrders) out.push({ r, t: `${r.a.noDocOrders} הזמנות ששולמו בלי חשבונית` });
-    if (r.a.unmatched) out.push({ r, t: `${r.a.unmatched} שורות בנק לא מותאמות` });
-    if (r.a.noDocExp) out.push({ r, t: `${r.a.noDocExp} הוצאות בלי מספר חשבונית` });
-    if (r.a.review) out.push({ r, t: `${r.a.review} רשומות מיובאות לבדיקה` });
+    if (r.a.noDocOrders) out.push({ r, t: `${r.a.noDocOrders} הזמנות ששולמו בלי חשבונית`, tab: 'income' });
+    if (r.a.unmatched) out.push({ r, t: `${r.a.unmatched} שורות בנק לא מותאמות`, tab: 'bank' });
+    if (r.a.noDocExp) out.push({ r, t: `${r.a.noDocExp} הוצאות בלי מספר חשבונית`, tab: 'expenses' });
+    if (r.a.review) out.push({ r, t: `${r.a.review} רשומות מיובאות לבדיקה`, tab: 'income' });
     return out;
   });
 
+  /* A total: with one business, straight to its screen; with several, to the table, where each number opens its business. */
+  const goStat = (tab) => {
+    const live = ready.filter(r => !r.b.mergedInto);
+    if (live.length === 1) return onOpen(live[0].b.id, tab);
+    const t = document.querySelector('.all-tbl'); t?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    t?.classList.add('flash'); setTimeout(() => t?.classList.remove('flash'), 1200);
+  };
   return (
     <>
       <div className="mg-h" style={{ '--h1': '#8a6331', '--h2': '#c4a36e' }}>
@@ -336,25 +343,27 @@ export function AllView({ books, datas, loading, onOpen, onStoreLogin }) {
         ])}>⬇ ייצוא</button>
       </div>
 
-      <div data-tour="all-stats" className="mg-stats" style={{ marginBottom: 16 }}>
-        <div className="mg-stat"><div className="lb">הכנסות (לפני מע״מ)</div><div className="vl">{fmt(sum('incNet'))}</div><div className="dl">כל העסקים · {label}</div></div>
-        <div className="mg-stat"><div className="lb">הוצאות (לפני מע״מ)</div><div className="vl">{fmt(sum('expNet'))}</div></div>
-        <div className="mg-stat"><div className="lb">רווח</div><div className="vl" style={sum('profit') < 0 ? { color: 'var(--bad)' } : undefined}>{fmt(sum('profit'))}</div></div>
-        <div className="mg-stat"><div className="lb">מע״מ נטו</div><div className="vl">{fmt(sum('vatDue'))}</div><div className="dl">{sum('vatDue') >= 0 ? 'לתשלום' : 'להחזר'}</div></div>
+      <div data-tour="all-stats" className="mg-stats all-stats" style={{ marginBottom: 16 }}>
+        <div className="mg-stat go" onClick={() => goStat('income')}><div className="lb">הכנסות (לפני מע״מ)</div><div className="vl">{fmt(sum('incNet'))}</div><div className="dl">כל העסקים · {label}</div></div>
+        <div className="mg-stat go" onClick={() => goStat('expenses')}><div className="lb">הוצאות (לפני מע״מ)</div><div className="vl">{fmt(sum('expNet'))}</div></div>
+        <div className="mg-stat go" onClick={() => goStat('pnl')}><div className="lb">רווח</div><div className="vl" style={sum('profit') < 0 ? { color: 'var(--bad)' } : undefined}>{fmt(sum('profit'))}</div></div>
+        <div className="mg-stat go" onClick={() => goStat('vat')}><div className="lb">מע״מ נטו</div><div className="vl">{fmt(sum('vatDue'))}</div><div className="dl">{sum('vatDue') >= 0 ? 'לתשלום' : 'להחזר'}</div></div>
       </div>
 
-      <div data-tour="all-table" className="mg-tblwrap" style={{ marginBottom: 16 }}><table className="mg-tbl">
+      <div data-tour="all-table" className="mg-tblwrap all-tbl" style={{ marginBottom: 16 }}><table className="mg-tbl">
         <thead><tr><th>עסק</th><th>סוג</th><th>הכנסות</th><th>הוצאות</th><th>רווח</th><th>מע״מ</th><th></th></tr></thead>
         <tbody>
           {rows.map(r => (
             <tr key={r.b.id}>
-              <td><span className="dot" style={{ background: r.b.color, display: 'inline-block', marginInlineEnd: 8 }} /><b>{r.b.name}</b></td>
+              <td className="go" onClick={() => onOpen(r.b.id, 'dash')}><span className="dot" style={{ background: r.b.color, display: 'inline-block', marginInlineEnd: 8 }} /><b>{r.b.name}</b></td>
               <td><span className="mg-chip">{KINDS[r.b.kind] || 'אחר'}</span> <span className="mg-chip">{DEALERS[r.b.dealerType]}</span></td>
               {r.pending
                 ? <td colSpan={4} style={{ color: 'var(--muted)' }}>{loading[r.b.id] || r.loadingHist ? 'טוען…' : '—'}</td>
-                : <><td>{fmt(r.t.incNet)}</td><td>{fmt(r.t.expNet)}</td>
-                    <td style={{ color: r.t.profit < 0 ? 'var(--bad)' : undefined, fontWeight: 700 }}>{fmt(r.t.profit)}</td>
-                    <td>{r.L.rate > 0 ? fmt(r.t.vatDue) : 'פטור'}</td></>}
+                /* Every number opens the business on the screen behind it. */
+                : <><td className="go" title="להכנסות של העסק" onClick={() => onOpen(r.b.id, 'income')}>{fmt(r.t.incNet)}</td>
+                    <td className="go" title="להוצאות של העסק" onClick={() => onOpen(r.b.id, 'expenses')}>{fmt(r.t.expNet)}</td>
+                    <td className="go" title="לרווח והפסד" onClick={() => onOpen(r.b.id, 'pnl')} style={{ color: r.t.profit < 0 ? 'var(--bad)' : undefined, fontWeight: 700 }}>{fmt(r.t.profit)}</td>
+                    <td className="go" title="למע״מ" onClick={() => onOpen(r.b.id, 'vat')}>{r.L.rate > 0 ? fmt(r.t.vatDue) : 'פטור'}</td></>}
               <td><button className="mg-btn ghost sm" onClick={() => onOpen(r.b.id)}>פתח</button></td>
             </tr>
           ))}
@@ -384,7 +393,7 @@ export function AllView({ books, datas, loading, onOpen, onStoreLogin }) {
             <div key={i} className={'mg-note' + (x.bad ? ' bad' : ' warn')} style={{ marginBottom: 8 }}>
               <b>{x.r.b.name}:</b> {x.t}{' '}
               {x.login ? <button className="mg-linkish" onClick={onStoreLogin}>התחבר לחנות</button>
-                       : <button className="mg-linkish" onClick={() => onOpen(x.r.b.id)}>פתח</button>}</div>
+                       : <button className="mg-linkish" onClick={() => onOpen(x.r.b.id, x.tab)}>פתח</button>}</div>
           ))}
           {!alerts.length && <div className="mg-empty">הכול מסודר.</div>}
         </div>
