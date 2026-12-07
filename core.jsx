@@ -35,7 +35,7 @@ import { HelpView, SettingsView, UsersView } from './lazy.jsx';
 import { BookForm, StoreLogin, TourOverlay, Welcome, WhatsNew, tourSteps } from './screens/shell.jsx';
 import { makeArchive } from './screens/unified.jsx';
 
-export const VERSION = '1.53.6';
+export const VERSION = '1.53.7';
 
 export const BUILD_DATE = '30.09.26';
 
@@ -1067,7 +1067,7 @@ export const CSS = `
 .tz-pick-row .s{font-size:.85em;color:var(--muted);direction:rtl;unicode-bidi:plaintext}
 .tz-pick-row.empty{color:var(--muted);cursor:default;font-size:.92em}
 @media (max-width:820px){.tz-pick-row{padding:13px 14px}.tz-pick-list{max-height:46vh}}
-:root{--bg:#f7f3ea;--card:#fff;--ink:#2b2a26;--muted:#6b6557;--line:#e8dfcc;--green:#2f5d27;--green2:#4f8f35;
+:root{--bg:#ffffff;--card:#fff;--ink:#2b2a26;--muted:#6b6557;--line:#e8dfcc;--green:#2f5d27;--green2:#4f8f35;
   --gold:#a8783f;--bronze1:#8a6331;--bronze2:#c4a36e;--warn:#a2680f;--bad:#b3261e;--soft:#f1ece2}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Assistant','Segoe UI',system-ui,sans-serif,'Noto Color Emoji';font-size:15px}
@@ -1075,7 +1075,7 @@ button,input,select,textarea{font-family:inherit;font-size:14px}
 input,select,textarea{border:1.5px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;color:var(--ink);width:100%;outline:none}
 input:focus,select:focus{border-color:var(--gold)}
 .shell{display:flex;min-height:100vh}
-.side{width:250px;background:#fffdf8;color:var(--ink);padding:18px 12px;flex-shrink:0;display:flex;flex-direction:column;gap:4px;
+.side{width:250px;background:#fff;border-inline-start:1px solid var(--line);color:var(--ink);padding:18px 12px;flex-shrink:0;display:flex;flex-direction:column;gap:4px;
   border-inline-end:1px solid var(--line);box-shadow:0 0 24px rgba(120,90,40,.06)}
 .brand{padding:0 8px 12px;text-align:center;border-bottom:1px solid var(--line);margin-bottom:6px}
 .brand img.full{width:100%;max-width:190px;display:block;margin:0 auto}
@@ -1106,7 +1106,7 @@ input:focus,select:focus{border-color:var(--gold)}
 .mg-stat .lb{font-size:13px;font-weight:700;color:var(--muted)}
 .mg-stat .vl{font-size:26px;font-weight:800;margin:6px 0 2px;unicode-bidi:plaintext}
 .mg-stat .dl{font-size:12px;color:var(--muted)}
-.mg-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.mg-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;box-shadow:0 1px 3px rgba(60,45,20,.06)}
 .mg-card h3{font-size:16px}
 .mg-note{background:var(--soft);border-radius:12px;padding:11px 14px;border-inline-start:4px solid var(--green2);font-size:14px;line-height:1.6}
 .mg-note.warn{background:#fbf3e4;border-inline-start-color:#d9822b}
@@ -1264,7 +1264,7 @@ li.done .ln-t{text-decoration:line-through;color:#8a94a0;font-weight:500}
 .cm-plan{display:block;margin-top:8px;font-size:13px}.cp-n{font-size:13px;color:var(--muted);margin-bottom:8px}
 .cp-goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0}.cp-goals div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}.cp-goals b{display:block;color:#2f5d46;font-size:12.5px}
 .cp-acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
-.plan-view .mg-mod-in{max-width:920px;height:92vh;max-height:92vh}.pv-frame{flex:1;width:100%;border:0;background:#f7f3ea;min-height:0}
+.plan-view .mg-mod-in{max-width:920px;height:92vh;max-height:92vh}.pv-frame{flex:1;width:100%;border:0;background:#fff;min-height:0}
 @media (max-width:640px){.plan-view .mg-mod-in{height:100%;max-height:100%;border-radius:0}.plan-view .mg-mod-f{flex-wrap:wrap}}
 .cp-st{margin-top:10px}.coach-plan .ln-list li{padding:8px 2px}
 .coach-plan{margin-top:10px;background:#fffdf8;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.coach-plan summary{cursor:pointer}
@@ -1464,7 +1464,7 @@ li.done .ln-t{text-decoration:line-through;color:#8a94a0;font-weight:500}
    borders, heavier weights; outdoor light and small screens wash out the
    soft tones that read well on a desktop monitor. */
 @media (max-width:1280px){
-  :root{--ink:#121110;--muted:#3a352c;--line:#d9cbad;--bg:#faf7f0}
+  :root{--ink:#121110;--muted:#3a352c;--line:#d9cbad;--bg:#ffffff}
   body{font-weight:500;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
   input,select,textarea{border:1.6px solid #b9a782;color:#0d0c0a;font-weight:600;background:#fff}
   input:focus,select:focus,textarea:focus{border-color:var(--green2);box-shadow:0 0 0 3px rgba(79,143,53,.18)}
@@ -1762,6 +1762,7 @@ export const verCmp = (a, b) => {
 };
 
 export const CHANGES = [
+  { v: '1.53.7', date: '07.12.26', items: ['רקע לבן מלא במקום הבז׳, גם בתפריט הצד. הכרטיסים מופרדים בקו דק וצל עדין.'] },
   { v: '1.53.6', date: '07.12.26', items: ['🔗 כשיש שני עסקים עם אותו מספר עוסק (למשל הקליניקה והחנות), מופיעה בראש העסק הצעה לשלב אותם לעסק אחד בלחיצה: הכול במקום אחד, וכל הכנסה מהחנות מסומנת 🛒 חנות. אפשר לבטל.', 'אחרי השילוב העסק שמשולב לא מופיע יותר בתפריט. בראש העסק הראשי כתוב "🛒 כולל את החנות", ולחיצה עליו פותחת את החנות, ושם אפשר גם לבטל את השילוב.', 'מסך ההגדרות נקרא עכשיו גם בכותרת ⚙️ הגדרות.'] },
   { v: '1.53.5', date: '07.12.26', items: ['✉ מייל יוצא: ⚙️ הגדרות ← מייל יוצא. כתובת Gmail וסיסמת אפליקציה, והשרת שולח בעצמו מסמכים, כרטסות, תזכורות ודוחות. הסיסמה נבדקת ונשמרת רק בשרת, ומגיע מייל בדיקה.', 'עד שמגדירים מייל יוצא, "שלח מסמכים" בכרטיס הלקוח פותח מייל מהתיבה שלך, עם קובצי ה-PDF מוכנים לצירוף (בטלפון: דרך חלון השיתוף).'] },
   { v: '1.53.4', date: '07.12.26', items: ['תיקון: בשליחת מסמכים מכרטיס הלקוח אפשר לסמן גם מסמכים שיובאו מ-iCount בלי קובץ. הם נשלחים כעותק PDF שכתוב עליו "העתק · המקור הופק ב-iCount" (בלי חתימה דיגיטלית, כי לא הופקו כאן).', 'שליחת מסמכים מכרטיס הלקוח גם בוואטסאפ: בטלפון הקבצים עצמם נשלחים; במחשב הם נשמרים ווואטסאפ נפתח עם הרשימה.', 'האימייל לשליחה מתמלא לבד: אם אין ללקוח אימייל ברשימה, נלקח האחרון מהמסמכים שלו (למשל מ-iCount).'] },
