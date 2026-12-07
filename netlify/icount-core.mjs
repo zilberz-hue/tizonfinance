@@ -2,8 +2,9 @@
    (netlify/functions/books-icount-nightly.mjs), so a document pulled at night
    is byte for byte the document the app would have pulled itself.
 
-   The nightly run: every evening at 21:30 Israel time, for each business
-   linked to iCount (unless its owner turned the nightly pull off), the
+   The automatic pull: at the times the owner set (up to two a day, in the
+   iCount settings; 21:30 when none was set), for each business linked to
+   iCount (unless its owner turned the automatic pull off), the
    documents of the last days are read from iCount and the new ones are added
    to the packed history (books/{id}/archive) as a chunk of their own. Nothing
    in iCount changes; nothing already here is rewritten. The app merges every
@@ -56,7 +57,13 @@ export const ilNow = (now = new Date()) => {
 };
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
-export const NIGHT_HOUR = 21;
+/* The times a business is pulled at: "HH:MM", at most two, 21:30 when none was set. */
+export const DEFAULT_TIMES = ['21:30'];
+export const pullTimes = (book) => { const t = (Array.isArray(book?.icountTimes) ? book.icountTimes : []).map(x => String(x || '').trim()).filter(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x));
+  return t.length ? [...new Set(t)].slice(0, 2).sort() : DEFAULT_TIMES; };
+const mins = (hm) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+/* The run comes every 15 minutes; a time is due from its minute until 45 minutes after it (a late run still catches it). */
+export const WINDOW = 45;
 export const NIGHT_DAYS = 7;
 
 /* One pass. deps: books(), linked(book) -> token|null, pull(token, from, to) -> { docs },
@@ -64,13 +71,14 @@ export const NIGHT_DAYS = 7;
    patchBook(book, fields), wasDone(key), markDone(key).
    opts.force runs outside the hour (a manual run). */
 export async function runIcountNightly(now, deps, opts = {}) {
-  const t = ilNow(now);
-  if (!opts.force && t.hour !== NIGHT_HOUR) return { skipped: 'hour', hour: t.hour };
+  const t = ilNow(now), nowM = t.hour * 60 + t.minute;
   const out = [];
   const books = (await deps.books()).filter(b => !b.deleted && !b.mergedInto && b.icountNightly !== false && (!opts.book || b.id === opts.book));
   for (const book of books) {
-    const key = `icount-${t.date}-${book.id}`;
-    if (!opts.force && await deps.wasDone(key)) { out.push({ book: book.id, done: 'already' }); continue; }
+    const slot = opts.force ? 'now' : pullTimes(book).find(x => nowM >= mins(x) && nowM < mins(x) + WINDOW);
+    if (!slot) continue;
+    const key = `icount-${t.date}-${slot.replace(':', '')}-${book.id}`;
+    if (!opts.force && await deps.wasDone(key)) { out.push({ book: book.id, slot, done: 'already' }); continue; }
     const token = await deps.linked(book).catch(() => null);
     if (!token) continue;
     const at = now.toISOString();
@@ -81,8 +89,8 @@ export async function runIcountNightly(now, deps, opts = {}) {
       const have = await deps.haveIds(book);
       const fresh = [...new Map(docs.filter(d => !have.has(d.id)).map(d => [d.id, d])).values()];
       if (fresh.length) await deps.addChunks(book, packChunks(fresh), 'n' + t.date.replace(/-/g, '') + Date.now().toString(36));
-      await deps.patchBook(book, { icountNight: { at, n: fresh.length, seen: docs.length, from, to, ids: fresh.map(d => d.id).slice(0, 400), err: '' }, icountSyncAt: at, icountErr: '' });
-      out.push({ book: book.id, n: fresh.length, seen: docs.length });
+      await deps.patchBook(book, { icountNight: { at, slot, n: fresh.length, seen: docs.length, from, to, ids: fresh.map(d => d.id).slice(0, 400), err: '' }, icountSyncAt: at, icountErr: '' });
+      out.push({ book: book.id, slot, n: fresh.length, seen: docs.length });
     } catch (e) {
       const m = String(e?.message || e).slice(0, 300);
       await deps.patchBook(book, { icountNight: { at, n: 0, err: m }, icountErr: 'המשיכה הלילית מ-iCount נכשלה · ' + m, icountErrAt: at }).catch(() => {});

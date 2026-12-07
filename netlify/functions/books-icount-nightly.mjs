@@ -1,9 +1,9 @@
-/* Tizon Finance · iCount, every evening at 21:30 Israel time: new documents
-   of each linked business come in by themselves, even when the app is closed
-   (netlify/icount-core.mjs). Israel is UTC+2 in winter and UTC+3 in summer,
-   so the schedule fires at 18:30 and 19:30 UTC and the run itself keeps only
-   the one that is 21:30 in Israel; a record per day and business makes sure
-   each runs once. */
+/* Tizon Finance · iCount, at the times the owner set (up to two a day, in
+   the iCount settings; 21:30 when none was set): new documents of each linked
+   business come in by themselves, even when the app is closed
+   (netlify/icount-core.mjs). The run comes every 15 minutes and pulls only a
+   business whose time has come; a record per day, time and business makes
+   sure each time runs once. */
 import { runIcountNightly } from '../icount-core.mjs';
 import { realIcountDeps } from '../icount-deps.mjs';
 
@@ -15,4 +15,4 @@ export default async () => {
   } catch (e) { console.error('icount-nightly', e); return new Response('error', { status: 500 }); }
 };
 
-export const config = { schedule: '30 18,19 * * *' };
+export const config = { schedule: '1,16,31,46 * * * *' };

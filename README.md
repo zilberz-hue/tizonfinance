@@ -154,6 +154,6 @@ Site configuration ← Environment variables ← Add a variable. אחרי ההו
 
 ## משיכה לילית מ-iCount (מגרסה 1.49.0)
 
-- `netlify/functions/books-icount-nightly.mjs` רץ ב-18:30 וב-19:30 UTC, ופועל רק כשהשעה בישראל 21 (שעון חורף וקיץ). רשומה ב-`collectRuns` לכל יום ועסק מבטיחה ריצה אחת.
+- `netlify/functions/books-icount-nightly.mjs` רץ כל רבע שעה, ומושך עסק רק כשהגיע אחד המועדים שלו (`book.icountTimes`, עד שניים, שעון ישראל; 21:30 כברירת מחדל). רשומה ב-`collectRuns` לכל יום, מועד ועסק מבטיחה ריצה אחת.
 - הקוד המשותף לאפליקציה ולשרת: `netlify/icount-core.mjs` (`importedDocCore`, אריזת ההיסטוריה). המסמכים החדשים נכתבים כנתח חדש ב-`books/{id}/archive`; שום נתח קיים לא נכתב מחדש.
 - כיבוי לעסק: `icountNightly: false` (תיבת סימון בהגדרות iCount). תוצאת הריצה האחרונה: `book.icountNight`.

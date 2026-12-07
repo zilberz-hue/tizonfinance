@@ -1,6 +1,7 @@
 /* Tizon Finance · customers (split from App.jsx; see core.jsx for what is shared) */
 import React, { useState, useMemo, useEffect } from 'react';
 import { ShowMore, useLimit } from './book.jsx';
+import { pullTimes } from '../netlify/icount-core.mjs';
 import { b64, docPDF, pdfName, saveBytes, balText, waPhone, searchNorm, Box, COLS, COL_GUESS, CUST_FIELDS, CUST_LABELS, DB, DOC_TYPES, Field, SRC_LABEL, ViewSwitch, archiveAdd, bookCol, bookKey, clean, cloud, custIdents, d10, delBook, digitsOf, docTitle, downloadCSV, fmt, fnCall, grid, heDate, isPaidOrder, loadBook, matchCust, nameToks, normEmail, normName, normPhone, normTax, r2, roleOf, row, splitLine, storeAddCustomer, storeRead, storeUser, storeViaServer, todayIso, uid, withTimeout } from '../core.jsx';
 import { customerMoves, ledgerHTML, ledgerMsg, planItems, withBalance } from './ledgers.jsx';
 import { importedDoc } from './unified.jsx';
@@ -964,9 +965,16 @@ export function ICountLive({ book, data, cols, flash, onDone, onLog, server }) {
   };
   const setNightly = async (v) => {
     setNight(v);
-    try { await DB.patch('books', book.id, { icountNightly: v }); flash(v ? 'כל ערב ב-21:30 המסמכים החדשים מ-iCount ייכנסו לבד, גם כשהתוכנה סגורה' : 'המשיכה הלילית כובתה'); } catch { flash('השמירה נכשלה'); }
+    try { await DB.patch('books', book.id, { icountNightly: v }); flash(v ? `המסמכים החדשים מ-iCount ייכנסו לבד ב-${pullTimes(book).join(' וב-')}, גם כשהתוכנה סגורה` : 'המשיכה האוטומטית כובתה'); } catch { flash('השמירה נכשלה'); }
   };
   const nt = book.icountNight;
+  /* Up to two times a day, set by the owner; 21:30 until they choose. */
+  const [times, setTimes] = useState(() => { const t = pullTimes(book); return [t[0] || '', t[1] || '']; });
+  const saveTimes = async () => {
+    const t = [...new Set(times.map(x => x.trim()).filter(Boolean))].sort();
+    try { await DB.patch('books', book.id, { icountTimes: t }); book.icountTimes = t; flash(t.length ? `נשמר: משיכה מ-iCount ב-${t.join(' וב-')}` : 'נשמר: משיכה ב-21:30'); } catch { flash('השמירה נכשלה'); }
+  };
+  const timesChanged = JSON.stringify([...new Set(times.filter(Boolean))].sort()) !== JSON.stringify(pullTimes(book));
   return (
     <div data-tour="imp-icount-live" className="mg-card" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>חיבור ישיר ל-iCount {st?.linked && <span className="mg-chip ok">מחובר</span>}</h3>
@@ -990,8 +998,15 @@ export function ICountLive({ book, data, cols, flash, onDone, onLog, server }) {
         <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14, marginTop: 10 }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={auto} onChange={e => setAutoSync(e.target.checked)} />מסמכים חדשים נכנסים לבד, פעם ביום (כשפותחים את העסק)</label>
         <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14, marginTop: 6 }}>
-          <input type="checkbox" className="ic-night" style={{ width: 'auto' }} checked={night} onChange={e => setNightly(e.target.checked)} />🌙 משיכה אוטומטית כל ערב ב-21:30 (בשרת, גם כשהתוכנה סגורה)</label>
-        {night && nt?.at && <div className="mg-hint" style={{ fontSize: 13, marginTop: 4 }}>{nt.err ? `המשיכה הלילית האחרונה (${new Date(nt.at).toLocaleString('he-IL')}) נכשלה: ${nt.err}` : `משיכה לילית אחרונה: ${new Date(nt.at).toLocaleString('he-IL')} · ${nt.n ? `נכנסו ${nt.n} מסמכים חדשים` : 'לא היו מסמכים חדשים'}`}</div>}
+          <input type="checkbox" className="ic-night" style={{ width: 'auto' }} checked={night} onChange={e => setNightly(e.target.checked)} />🌙 משיכה אוטומטית בשרת, גם כשהתוכנה סגורה</label>
+        {night && <div className="ic-times" style={{ display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap', marginTop: 8, marginInlineStart: 24 }}>
+          <Field label="מועד ראשון"><input type="time" step={900} value={times[0]} onChange={e => setTimes(t => [e.target.value, t[1]])} /></Field>
+          <Field label="מועד שני (לא חובה)"><input type="time" step={900} value={times[1]} onChange={e => setTimes(t => [t[0], e.target.value])} /></Field>
+          {times[1] && <button className="mg-linkish" onClick={() => setTimes(t => [t[0], ''])}>בלי מועד שני</button>}
+          <button className="mg-btn sm ic-times-save" disabled={!timesChanged || !times.some(Boolean)} onClick={saveTimes}>שמור מועדים</button>
+          <div className="mg-hint" style={{ flexBasis: '100%', fontSize: 12.5 }}>שעון ישראל. המשיכה רצה עד רבע שעה אחרי המועד, ומושכת את המסמכים של 7 הימים האחרונים.</div>
+        </div>}
+        {night && nt?.at && <div className="mg-hint" style={{ fontSize: 13, marginTop: 4 }}>{nt.err ? `המשיכה האוטומטית האחרונה (${new Date(nt.at).toLocaleString('he-IL')}) נכשלה: ${nt.err}` : `משיכה אוטומטית אחרונה: ${new Date(nt.at).toLocaleString('he-IL')} · ${nt.n ? `נכנסו ${nt.n} מסמכים חדשים` : 'לא היו מסמכים חדשים'}`}</div>}
         {err && <div className="mg-note bad" style={{ marginTop: 10 }}>{err}</div>}
         {res && <div style={{ marginTop: 12 }}>
           <div className="mg-note">

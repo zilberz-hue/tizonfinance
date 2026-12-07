@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { BankTab, CardReconCard, CollectTab } from './bank.jsx';
 import { Box, COLS, DB, DEALERS, DOC_TYPES, Field, INC_CATS, MONTHS_HE_FULL, MergeBox, PAY_METHODS, REP_KINDS, REP_SEEN, ROLES, SegField, SegSettings, SegmentsTab, TAX_PROFILE_KEY, ViewSwitch, addDaysIso, addMonths, alertsOf, allowedTypes, biStart, bookCol, buildLedger, clean, cloud, custCol, d10, dbErr, digitsOf, docSeries, docTitle, dowOf, downloadCSV, dueOf, fmt, fmtRound, fnCall, grid, heDate, ilHour, isCompanyId, isPaidOrder, logAct, lsGet, lsSet, monthEndIso, monthLabel, monthName, nameToks, needsAlloc, normName, pct, periodLabel, quotaMsg, r2, rateOf, row, segOn, segsOf, thisMonth, todayIso, totals, uid, vatOf, withTimeout } from '../core.jsx';
+import { pullTimes } from '../netlify/icount-core.mjs';
 import { CustSearch, CustomersTab, ICountLive, icountPull, icountSave, planCustomers, saveCustomers } from './customers.jsx';
 import { DocsTab, itaPayload, stampOf } from './docs.jsx';
 import { ExpenseForm, ExpenseList, GmailSetup, InboxCard, RecurringCard, SupplierForm, SupplierList, inboxCall, inboxOpen, matchSupplier, recExpense, recurringDue, showBlob } from './expenses.jsx';
@@ -252,7 +253,7 @@ export function BookSettings({ book, data, cols, flash, server, user, payOk, rol
       </SetRow>
 
       <SetRow icon="🔗" title="iCount" ok={icount ? !!icount.linked : null} open={open === 'icount'} onOpen={() => tog('icount')}
-              status={icount?.linked ? `מחובר${book.icountNightly !== false ? ' · משיכה כל ערב ב-21:30' : ''}${book.icountAuto ? ' · סנכרון בפתיחה' : ''}${book.icountSyncAt ? ` · עודכן ${new Date(book.icountSyncAt).toLocaleDateString('he-IL')}` : ''}` : 'משיכת מסמכים מ-iCount בלי קבצים'}>
+              status={icount?.linked ? `מחובר${book.icountNightly !== false ? ` · משיכה אוטומטית ב-${pullTimes(book).join(' וב-')}` : ''}${book.icountAuto ? ' · סנכרון בפתיחה' : ''}${book.icountSyncAt ? ` · עודכן ${new Date(book.icountSyncAt).toLocaleDateString('he-IL')}` : ''}` : 'משיכת מסמכים מ-iCount בלי קבצים'}>
         {owner ? <ICountLive book={book} data={data} cols={cols} flash={flash} onDone={onReload} onLog={onLog} server={server} /> : <div className="mg-note">רק בעלי העסק מגדירים את החיבור.</div>}
       </SetRow>
 
