@@ -35,7 +35,7 @@ import { HelpView, SettingsView, UsersView } from './lazy.jsx';
 import { BookForm, StoreLogin, TourOverlay, Welcome, WhatsNew, tourSteps } from './screens/shell.jsx';
 import { makeArchive } from './screens/unified.jsx';
 
-export const VERSION = '1.51.0';
+export const VERSION = '1.51.1';
 
 export const BUILD_DATE = '30.09.26';
 
@@ -1742,6 +1742,7 @@ export const verCmp = (a, b) => {
 };
 
 export const CHANGES = [
+  { v: '1.51.1', date: '07.12.26', items: ['תפריט הצד מסודר מחדש: העסקים למעלה, אחריהם כל העסקים, ואז הכלים (חיפוש ושאלות, המאמן, מסלול השקה) והכללי.', 'כרטסת ללקוח בקלות: בכרטיס הלקוח ← כרטסת ← בוחרים שנה (למשל 2025) ← 💬 וואטסאפ, ✉ מייל או 🖨 PDF. גם בכרטסת המלאה נוספו כפתורי שנה ושליחה בוואטסאפ.'] },
   { v: '1.51.0', date: '07.12.26', items: ['◻ מצב פשוט: 5 לשוניות במקום 18. 🏠 בית, 🧾 מסמכים (כולל סליקה וגבייה), 👥 לקוחות (כולל פריטים), 💸 הוצאות (כולל ספקים ובנק), 📊 דוחות (מע״מ, רווח והפסד, כרטסת, ייצוא ועוד). בתוך כל לשונית יש שורת לשוניות קטנות. שום דבר לא נמחק, ו"☰ כל הלשוניות" מחזיר את הרשימה המלאה.', 'הפקת מסמך מהירה יותר: ללקוח קיים לא מוצגים שדות בכלל; ללקוח חדש רק טלפון ואימייל (ח.פ. וכתובת בלחיצה). אמצעי התשלום בלחיצה אחת, והתוכנה זוכרת את האחרון. ניכוי במקור והערה נפתחים רק כשצריך.', 'הגדרות: רק 6 השורות של היום-יום. השאר תחת "הגדרות מתקדמות".', 'כרטיס לקוח כמו ב-iCount: שם, יתרה ומחזור למעלה; טלפון, וואטסאפ ואימייל בלחיצה; לשוניות פרטי הלקוח, מסמכים וכרטסת. רשימת הלקוחות מצומצמת לשם, טלפון, אימייל, מחזור ופעילות אחרונה.', '🔍 שורת חיפוש לקוח בראש כל עסק, כמו ב-iCount: מקלידים שם, טלפון, אימייל או ח.פ., ובחירה פותחת מיד את כרטיס הלקוח.'] },
   { v: '1.50.1', date: '06.12.26', items: ['🌙 המשיכה האוטומטית מ-iCount עברה ל-21:30 בערב, מהיום.'] },
   { v: '1.50.0', date: '06.12.26', items: ['🧹 השלמת פרטי לקוחות (לקוחות ← השלמת פרטים): לכל לקוח שיש לו רק אימייל, התוכנה מחפשת את אותו אימייל בכל המסמכים ובהזמנות החנות, ומשלימה שם, טלפון, ח.פ. וכתובת. רק שדות ריקים מתמלאים.', 'מי שכבר רשום פעם נוספת עם שם מופנה לאיתור הכפילויות. מי שקנה ואין לו פרטים בשום מקום מקבל רשימה לייצוא, כדי לפנות אליו.', 'מי שרק נרשם בחנות ולא קנה אפשר להסתיר מהרשימה, בלי למחוק. ברגע שיקנה הוא יופיע שוב לבד.'] },
@@ -2389,14 +2390,6 @@ export function App() {
           <span className="brand-t"><b>Tizon Finance</b><small>הנהלת חשבונות וליווי פיננסי</small></span>
           <button className="side-fold" onClick={toggleMini} title={mini ? 'הרחב את התפריט' : 'כווץ את התפריט'} aria-label={mini ? 'הרחב את התפריט' : 'כווץ את התפריט'}>{mini ? '«' : '»'}</button>
         </div>
-        <button className={'bk' + (cur === 'search' ? ' on' : '')} onClick={() => setCur('search')} title="חיפוש ושאלות (Ctrl+K)">
-          <span className="ic">🔎</span><span className="lbl">חיפוש ושאלות</span></button>
-        <button className={'bk' + (cur === 'all' ? ' on' : '')} onClick={() => setCur('all')} title="כל העסקים">
-          <span className="ic">▦</span><span className="lbl">כל העסקים</span></button>
-        {(books || []).some(b => roleOf(b, user.email) === 'owner') && <button data-tour="side-coach" className={'bk' + (cur === 'coach' ? ' on' : '')} onClick={() => setCur('coach')} title="המאמן הפיננסי">
-          <span className="ic">🎯</span><span className="lbl">המאמן הפיננסי</span></button>}
-        {(books || []).some(b => roleOf(b, user.email) === 'owner') && <button className={'bk' + (cur === 'launch' ? ' on' : '')} onClick={() => setCur('launch')} title="מסלול השקה">
-          <span className="ic">🚀</span><span className="lbl">מסלול השקה</span></button>}
         <div data-tour="side-books" className="sec">העסקים</div>
         {(books || []).map(b => (
           <button key={b.id} className={'bk' + (cur === b.id ? ' on' : '') + (b.mergedInto ? ' merged' : '')} onClick={() => setCur(b.id)} title={b.mergedInto ? `${b.name} (אוחד)` : b.name}>
@@ -2404,6 +2397,16 @@ export function App() {
           </button>
         ))}
         <button data-tour="side-new" className="bk" onClick={() => setBookForm({})} style={{ color: 'var(--gold)', fontWeight: 700 }} title="עסק חדש"><span className="ic">＋</span><span className="lbl">עסק חדש</span></button>
+        <button className={'bk' + (cur === 'all' ? ' on' : '')} onClick={() => setCur('all')} title="כל העסקים">
+          <span className="ic">▦</span><span className="lbl">כל העסקים</span></button>
+        {/* Tools: after the businesses, which are what is opened every day. */}
+        <div className="sec">כלים</div>
+        <button className={'bk' + (cur === 'search' ? ' on' : '')} onClick={() => setCur('search')} title="חיפוש ושאלות (Ctrl+K)">
+          <span className="ic">🔎</span><span className="lbl">חיפוש ושאלות</span></button>
+        {(books || []).some(b => roleOf(b, user.email) === 'owner') && <button data-tour="side-coach" className={'bk' + (cur === 'coach' ? ' on' : '')} onClick={() => setCur('coach')} title="המאמן הפיננסי">
+          <span className="ic">🎯</span><span className="lbl">המאמן הפיננסי</span></button>}
+        {(books || []).some(b => roleOf(b, user.email) === 'owner') && <button className={'bk' + (cur === 'launch' ? ' on' : '')} onClick={() => setCur('launch')} title="מסלול השקה">
+          <span className="ic">🚀</span><span className="lbl">מסלול השקה</span></button>}
         <div className="sec">כללי</div>
         {cloud && (books || []).some(b => roleOf(b, user.email) === 'owner') && (
           <button data-tour="side-users" className={'bk' + (cur === 'users' ? ' on' : '')} onClick={() => setCur('users')} title="משתמשים והרשאות">

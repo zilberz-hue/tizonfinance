@@ -1,10 +1,10 @@
 /* Tizon Finance · customers (split from App.jsx; see core.jsx for what is shared) */
 import React, { useState, useMemo, useEffect } from 'react';
 import { ShowMore, useLimit } from './book.jsx';
-import { searchNorm, Box, COLS, COL_GUESS, CUST_FIELDS, CUST_LABELS, DB, DOC_TYPES, Field, SRC_LABEL, ViewSwitch, archiveAdd, bookCol, bookKey, clean, cloud, custIdents, d10, delBook, digitsOf, docTitle, downloadCSV, fmt, fnCall, grid, heDate, isPaidOrder, loadBook, matchCust, nameToks, normEmail, normName, normPhone, normTax, r2, roleOf, row, splitLine, storeAddCustomer, storeRead, storeUser, storeViaServer, todayIso, uid, withTimeout } from '../core.jsx';
-import { planItems } from './ledgers.jsx';
+import { balText, waPhone, searchNorm, Box, COLS, COL_GUESS, CUST_FIELDS, CUST_LABELS, DB, DOC_TYPES, Field, SRC_LABEL, ViewSwitch, archiveAdd, bookCol, bookKey, clean, cloud, custIdents, d10, delBook, digitsOf, docTitle, downloadCSV, fmt, fnCall, grid, heDate, isPaidOrder, loadBook, matchCust, nameToks, normEmail, normName, normPhone, normTax, r2, roleOf, row, splitLine, storeAddCustomer, storeRead, storeUser, storeViaServer, todayIso, uid, withTimeout } from '../core.jsx';
+import { customerMoves, ledgerHTML, ledgerMsg, planItems, withBalance } from './ledgers.jsx';
 import { importedDoc } from './unified.jsx';
-import { SearchPick, openOf } from './docs.jsx';
+import { SearchPick, openOf, printHTML } from './docs.jsx';
 
 /* Customers with an email and little else (most came from the store, which
    asks only for an email at sign-up). What the documents and the store orders
@@ -676,8 +676,8 @@ export function CustCard({ card, act, docs, book, role, onEdit, onLedger, onDel,
         {card.email && <a href={'mailto:' + card.email} dir="ltr">✉ {card.email}</a>}
       </div>}
       <div className="mg-tabs cust-tabs" style={{ margin: '12px 0' }}>
-        {[['info', 'פרטי הלקוח'], ['docs', `מסמכים (${rows.length})`], ...(onLedger ? [['ledger', 'כרטסת']] : [])].map(([k, l]) =>
-          <button key={k} className={'mg-tab sm' + (tab === k ? ' on' : '')} onClick={() => k === 'ledger' ? onLedger() : setTab(k)}>{l}</button>)}
+        {[['info', 'פרטי הלקוח'], ['docs', `מסמכים (${rows.length})`], ['ledger', 'כרטסת']].map(([k, l]) =>
+          <button key={k} className={'mg-tab sm' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       {tab === 'info' && (info.length ? <div style={{ ...grid, fontSize: 14 }}>
         {info.map(k => <div key={k}><div style={{ color: 'var(--muted)', fontSize: 12 }}>{CUST_LABELS[k]}</div><b>{card[k]}</b></div>)}</div>
@@ -686,7 +686,45 @@ export function CustCard({ card, act, docs, book, role, onEdit, onLedger, onDel,
         <thead><tr><th>תאריך</th><th>מה</th><th>סה״כ</th></tr></thead>
         <tbody>{rows.map((x, i) => <tr key={i}><td>{heDate(x.date)}</td><td>{x.what}</td><td>{fmt(x.total)}</td></tr>)}
           {!rows.length && <tr><td colSpan={3}><div className="mg-empty">אין עדיין פעילות.</div></td></tr>}</tbody></table></div>}
+      {tab === 'ledger' && <CustStatement card={card} docs={docs} book={book} onFull={onLedger} />}
     </Box>
+  );
+}
+
+/* The customer's statement inside their card: a year in one tap, and sent the
+   same moment by WhatsApp, email or as a PDF. */
+export function CustStatement({ card, docs, book, onFull }) {
+  const y = Number(todayIso().slice(0, 4));
+  const [yr, setYr] = useState(String(y));
+  const from = yr === 'all' ? '0000-00-00' : `${yr}-01-01`, to = yr === 'all' ? todayIso() : `${yr}-12-31`;
+  const view = useMemo(() => withBalance(customerMoves(book, docs, card, false), from, to), [book, docs, card, from, to]);
+  const sub = yr === 'all' ? `עד ${heDate(to)}` : `${heDate(from)} עד ${heDate(to)}`;
+  const wa = () => { const n = waPhone(card.phone); window.open(`https://wa.me/${n.length >= 11 ? n : ''}?text=${encodeURIComponent(ledgerMsg(book, card, view, to))}`, '_blank'); };
+  const mail = () => { window.location.href = `mailto:${card.email || ''}?subject=${encodeURIComponent('כרטסת · ' + (book.legalName || book.name))}&body=${encodeURIComponent(ledgerMsg(book, card, view, to))}`; };
+  const pdf = () => printHTML(ledgerHTML(book, `כרטסת לקוח · ${card.name}`, sub,
+    [{ t: 'תאריך' }, { t: 'אסמכתא' }, { t: 'פרטים' }, { t: 'חובה', n: 1 }, { t: 'זכות', n: 1 }, { t: 'יתרה', n: 1 }],
+    [['', '', 'יתרת פתיחה', '', '', balText(view.open)], ...view.rows.map(r => [heDate(r.date), r.ref, r.desc, r.dr ? fmt(r.dr) : '', r.cr ? fmt(r.cr) : '', balText(r.bal)])],
+    ['', '', 'סה״כ לתקופה', fmt(view.dr), fmt(view.cr), balText(view.close)]));
+  return (
+    <div className="cust-stmt">
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+        {[String(y), String(y - 1), String(y - 2), 'all'].map(k => <button key={k} className={'mg-tab sm' + (yr === k ? ' on' : '')} onClick={() => setYr(k)}>{k === 'all' ? 'הכול' : k}</button>)}
+      </div>
+      <div className="mg-tblwrap" style={{ maxHeight: 260, overflow: 'auto' }}><table className="mg-tbl">
+        <thead><tr><th>תאריך</th><th>מסמך</th><th>חובה</th><th>זכות</th><th>יתרה</th></tr></thead>
+        <tbody>
+          {Math.abs(view.open) > 0.005 && <tr><td></td><td>יתרת פתיחה</td><td></td><td></td><td>{balText(view.open)}</td></tr>}
+          {view.rows.map((r, i) => <tr key={i}><td>{heDate(r.date)}</td><td>{r.ref}</td><td>{r.dr ? fmt(r.dr) : ''}</td><td>{r.cr ? fmt(r.cr) : ''}</td><td>{balText(r.bal)}</td></tr>)}
+          {!view.rows.length && <tr><td colSpan={5}><div className="mg-empty">אין תנועות ב{yr === 'all' ? 'כרטסת' : '-' + yr}.</div></td></tr>}
+        </tbody></table></div>
+      <div style={{ margin: '10px 0', fontWeight: 700 }}>יתרה לסוף התקופה: {balText(view.close)}</div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button className="mg-btn stmt-wa" disabled={!view.rows.length} onClick={wa}>💬 שלח בוואטסאפ</button>
+        <button className="mg-btn ghost" disabled={!view.rows.length} onClick={mail}>✉ שלח במייל</button>
+        <button className="mg-btn ghost" disabled={!view.rows.length} onClick={pdf}>🖨 PDF</button>
+        {onFull && <button className="mg-linkish" onClick={onFull}>לכרטסת המלאה</button>}
+      </div>
+    </div>
   );
 }
 

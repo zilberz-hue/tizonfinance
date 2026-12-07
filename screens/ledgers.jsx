@@ -45,6 +45,10 @@ export function withBalance(moves, from, to) {
   return { open, rows, dr: r2(rows.reduce((a, m) => a + m.dr, 0)), cr: r2(rows.reduce((a, m) => a + m.cr, 0)), close: bal };
 }
 
+/* A customer's statement as a message (WhatsApp or email). */
+export const ledgerMsg = (book, c, view, to) => `שלום ${c.name},\n\nמצב החשבון שלך אצלנו ל-${heDate(to)}: ${Math.abs(view.close) < 0.005 ? 'אין יתרה פתוחה' : view.close > 0 ? `יתרה לתשלום ${fmt(view.close)}` : `יתרת זכות ${fmt(-view.close)}`}.\n\n`
+  + view.rows.map(r => `${heDate(r.date)} · ${r.ref} · ${r.desc} · ${r.dr ? fmt(r.dr) : '-' + fmt(r.cr)}`).join('\n') + `\n\nתודה,\n${book.legalName || book.name}`;
+
 export function ledgerHTML(book, title, sub, head, rows, foot) {
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>
@@ -128,11 +132,16 @@ export function LedgerTab({ book, data, ledger, pick }) {
     else if (tb) downloadCSV(`trial-balance-${book.name}-${from}_${to}.csv`, [['מאזן בוחן', sub], [], ['חשבון', 'שם', 'קבוצה', 'חובה', 'זכות', 'יתרה'],
       ...tb.rows.map(r => [r.key, r.name, r.group, r.dr, r.cr, r.bal]), ['', 'סה״כ', '', tb.dr, tb.cr, r2(tb.dr - tb.cr)]]);
   };
+  const ledgerText = (c) => ledgerMsg(book, c, view, to);
   const mail = () => {
     const c = view?.who; if (!c) return;
-    const body = `שלום ${c.name},\n\nמצב החשבון שלך אצלנו ל-${heDate(to)}: ${Math.abs(view.close) < 0.005 ? 'אין יתרה פתוחה' : view.close > 0 ? `יתרה לתשלום ${fmt(view.close)}` : `יתרת זכות ${fmt(-view.close)}`}.\n\n`
-      + view.rows.map(r => `${heDate(r.date)} · ${r.ref} · ${r.desc} · ${r.dr ? fmt(r.dr) : '-' + fmt(r.cr)}`).join('\n') + `\n\nתודה,\n${book.legalName || book.name}`;
-    window.location.href = `mailto:${c.email || ''}?subject=${encodeURIComponent('כרטסת · ' + (book.legalName || book.name))}&body=${encodeURIComponent(body)}`;
+    window.location.href = `mailto:${c.email || ''}?subject=${encodeURIComponent('כרטסת · ' + (book.legalName || book.name))}&body=${encodeURIComponent(ledgerText(c))}`;
+  };
+  /* The same statement by WhatsApp, to the customer's phone (or to choose a chat when there is none). */
+  const wa = () => {
+    const c = view?.who; if (!c) return;
+    const n = waPhone(c.phone);
+    window.open(`https://wa.me/${n.length >= 11 ? n : ''}?text=${encodeURIComponent(ledgerText(c))}`, '_blank');
   };
 
   const list = kind === 'cust' ? custs : kind === 'supp' ? supps : kind === 'acc' && journal ? journal.accounts.map(a => ({ key: a.key, name: `${a.key} · ${a.name}` })) : [];
@@ -145,12 +154,18 @@ export function LedgerTab({ book, data, ledger, pick }) {
       <div data-tour="ledger-range" style={{ ...row, marginBottom: 12 }}>
         <Field label="מתאריך"><input type="date" value={from} onChange={e => e.target.value && setFrom(e.target.value)} /></Field>
         <Field label="עד תאריך"><input type="date" value={to} onChange={e => e.target.value && setTo(e.target.value)} /></Field>
+        {/* A whole year in one tap. */}
+        <div className="ledger-years" style={{ display: 'flex', gap: 6, alignSelf: 'end', flexWrap: 'wrap' }}>
+          {[0, 1, 2].map(n => { const y = String(Number(todayIso().slice(0, 4)) - n), on = from === `${y}-01-01` && to === `${y}-12-31`;
+            return <button key={y} className={'mg-tab sm' + (on ? ' on' : '')} onClick={() => { setFrom(`${y}-01-01`); setTo(`${y}-12-31`); }}>{y}</button>; })}
+        </div>
         {kind === 'cust' && docs.some(d => d.series === 'test') && <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14, alignSelf: 'center' }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={withTest} onChange={e => setWithTest(e.target.checked)} />כולל מסמכי ניסיון</label>}
         {(view || tb) && <>
           <button className="mg-btn ghost sm keep" onClick={print}>🖨 הדפסה / PDF</button>
           <button className="mg-btn ghost sm keep" onClick={csv}>⬇ אקסל</button>
-          {kind === 'cust' && view && <button className="mg-btn ghost sm keep" onClick={mail}>✉ שלח ללקוח</button>}
+          {kind === 'cust' && view && <button className="mg-btn ghost sm keep" onClick={mail}>✉ שלח במייל</button>}
+          {kind === 'cust' && view && <button className="mg-btn ghost sm keep ledger-wa" onClick={wa}>💬 שלח בוואטסאפ</button>}
         </>}
       </div>
       {kind !== 'tb' && (
