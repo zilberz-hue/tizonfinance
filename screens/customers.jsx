@@ -964,7 +964,7 @@ export function ICountLive({ book, data, cols, flash, onDone, onLog, server }) {
   const [to, setTo] = useState(todayIso());
   const [busy, setBusy] = useState('');
   const [res, setRes] = useState(null);
-  const [auto, setAuto] = useState(!!book.icountAuto);
+  const [auto, setAuto] = useState(book.icountAuto !== false);
   const [night, setNight] = useState(book.icountNightly !== false);
   const [err, setErr] = useState('');
   const load = () => fnCall({ action: 'icount-status', book: book.id }).then(setSt).catch(() => setSt({ linked: false }));
@@ -1004,7 +1004,7 @@ export function ICountLive({ book, data, cols, flash, onDone, onLog, server }) {
   };
   const setAutoSync = async (v) => {
     setAuto(v);
-    try { await DB.patch('books', book.id, { icountAuto: v }); flash(v ? 'מסמכים חדשים מ-iCount ייכנסו לבד, פעם ביום' : 'הסנכרון האוטומטי כובה'); } catch { flash('השמירה נכשלה'); }
+    try { await DB.patch('books', book.id, { icountAuto: v }); flash(v ? 'בכל פתיחה של העסק המסמכים האחרונים מ-iCount ייכנסו מיד' : 'המשיכה בפתיחה כובתה (המשיכה המתוזמנת נשארת)'); } catch { flash('השמירה נכשלה'); }
   };
   const setNightly = async (v) => {
     setNight(v);
@@ -1039,7 +1039,7 @@ export function ICountLive({ book, data, cols, flash, onDone, onLog, server }) {
           <button className="mg-btn" disabled={!!busy} onClick={pull}>{busy.startsWith('pull') ? `מושך… ${busy.slice(5)}` : '⬇ משוך מסמכים'}</button>
         </div>
         <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14, marginTop: 10 }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={auto} onChange={e => setAutoSync(e.target.checked)} />מסמכים חדשים נכנסים לבד, פעם ביום (כשפותחים את העסק)</label>
+          <input type="checkbox" style={{ width: 'auto' }} checked={auto} onChange={e => setAutoSync(e.target.checked)} />גם כשפותחים את העסק: המסמכים האחרונים נמשכים מיד (לכל היותר פעם ב-20 דקות)</label>
         <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14, marginTop: 6 }}>
           <input type="checkbox" className="ic-night" style={{ width: 'auto' }} checked={night} onChange={e => setNightly(e.target.checked)} />🌙 משיכה אוטומטית בשרת, גם כשהתוכנה סגורה</label>
         {night && <div className="ic-times" style={{ display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap', marginTop: 8, marginInlineStart: 24 }}>

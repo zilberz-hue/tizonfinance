@@ -127,7 +127,7 @@ export function Delta({ a, b, bad }) {
   return <span className={'rep-d ' + (good ? 'up' : 'down')}>{p > 0 ? '▲' : '▼'}{Math.abs(p)}%</span>;
 }
 
-export function ReportModal({ book, ledger, start, onClose }) {
+export function ReportModal({ book, ledger, start, onClose, icAt }) {
   const [kind, setKind] = useState(start?.kind || 'daily');
   const [n, setN] = useState(start?.n ?? 0);
   const p = repPeriod(kind, n);
@@ -161,7 +161,7 @@ export function ReportModal({ book, ledger, start, onClose }) {
       <div className="rep-cols">
         <div><h4>מאיפה הגיעו ההכנסות</h4>{list(s.topCust, 'אין הכנסות בתקופה')}</div>
         <div><h4>על מה הלך הכסף</h4>{list(s.byCat, 'אין הוצאות בתקופה')}</div></div>
-      <div className="rep-foot">סכומים כולל מע״מ; הרווח לפני מע״מ. {book.reports?.email === false ? '' : 'אותו דוח נשלח גם במייל (הגדרות העסק ← דוחות).'}</div>
+      <div className="rep-foot">{icAt ? `מסמכי iCount עודכנו ב-${new Date(icAt).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. ` : ''}סכומים כולל מע״מ; הרווח לפני מע״מ. {book.reports?.email === false ? '' : 'אותו דוח נשלח גם במייל (הגדרות העסק ← דוחות).'}</div>
     </Box>
   );
 }
@@ -253,7 +253,7 @@ export function BookSettings({ book, data, cols, flash, server, user, payOk, rol
       </SetRow>
 
       <SetRow icon="🔗" title="iCount" ok={icount ? !!icount.linked : null} open={open === 'icount'} onOpen={() => tog('icount')}
-              status={icount?.linked ? `מחובר${book.icountNightly !== false ? ` · משיכה אוטומטית ב-${pullTimes(book).join(' וב-')}` : ''}${book.icountAuto ? ' · סנכרון בפתיחה' : ''}${book.icountSyncAt ? ` · עודכן ${new Date(book.icountSyncAt).toLocaleDateString('he-IL')}` : ''}` : 'משיכת מסמכים מ-iCount בלי קבצים'}>
+              status={icount?.linked ? `מחובר${book.icountNightly !== false ? ` · משיכה אוטומטית ב-${pullTimes(book).join(' וב-')}` : ''}${book.icountAuto !== false ? ' · ובכל פתיחה' : ''}${book.icountSyncAt ? ` · עודכן ${new Date(book.icountSyncAt).toLocaleDateString('he-IL')}` : ''}` : 'משיכת מסמכים מ-iCount בלי קבצים'}>
         {owner ? <ICountLive book={book} data={data} cols={cols} flash={flash} onDone={onReload} onLog={onLog} server={server} /> : <div className="mg-note">רק בעלי העסק מגדירים את החיבור.</div>}
       </SetRow>
 
@@ -413,12 +413,15 @@ export function BookView({ mergedHere = [], combinable = [], book, data, patch, 
   const ledger = useMemo(() => buildLedger(book, data), [book, data]);
   /* A report that is due (and not seen on this device) opens by itself, once the history is in. */
   const repChecked = useRef('');
+  /* The report waits for the iCount pull on opening (at most 20 seconds), so it never shows a day without iCount's documents. */
+  const [icFresh, setIcFresh] = useState(false);
+  useEffect(() => { setIcFresh(false); const t = setTimeout(() => setIcFresh(true), 20000); return () => clearTimeout(t); }, [book.id]);
   useEffect(() => {
-    if (role !== 'owner' || data.histPending || data.storePending || repChecked.current === book.id) return;
+    if (role !== 'owner' || data.histPending || data.storePending || !icFresh || repChecked.current === book.id) return;
     repChecked.current = book.id;
     const due = repDue(book, ledger);
     if (due) setReport(due);
-  }, [book.id, data.histPending, data.storePending, role]);
+  }, [book.id, data.histPending, data.storePending, role, icFresh]);
   const rate = ledger.rate;
   const tot = (f, t) => totals(ledger, f, t);
   const alerts = alertsOf(data, ledger);
@@ -539,10 +542,13 @@ export function BookView({ mergedHere = [], combinable = [], book, data, patch, 
       if (manual) flash(err);
     }
   };
+  /* On opening, a business linked to iCount takes in its latest documents first (unless the owner turned
+     this off), so what is shown — the pop-up report above all — counts what was issued today in iCount. */
+  const icOnOpen = book.icountAuto !== false && !!(book.icountAuto || book.icountSyncAt || book.icountNight);
   useEffect(() => {
-    if (!cloud || !server || role !== 'owner' || !book.icountAuto) return;
-    if (Date.now() - Date.parse(book.icountSyncAt || 0) < 20 * 60e3) return;
-    icSync(false);
+    if (!cloud || !server || role !== 'owner' || !icOnOpen) { setIcFresh(true); return; }
+    if (Date.now() - Date.parse(book.icountSyncAt || 0) < 20 * 60e3) { setIcFresh(true); return; }
+    icSync(false).finally(() => setIcFresh(true));
   }, [book.id, !!server]);
   /* What the nightly pull brought (netlify/icount-core.mjs): its documents are
      already in the history; their customers join the list here, once, the
@@ -654,7 +660,7 @@ export function BookView({ mergedHere = [], combinable = [], book, data, patch, 
         חלק מהנתונים לא נטענו ({data.errors.join(', ')}). בדוק שחוקי ה-Firestore המעודכנים פורסמו.{' '}
         <button className="mg-linkish" onClick={onReload}>נסה שוב</button></div>}
 
-      {report && <ReportModal book={book} ledger={ledger} start={report} onClose={() => setReport(null)} />}
+      {report && <ReportModal book={book} ledger={ledger} start={report} icAt={ic.at || book.icountSyncAt} onClose={() => setReport(null)} />}
       {/* Same tax id, still two businesses: one business is the right shape (as in iCount), with the store's sales marked 🛒.
           Offered in the main business (not the store's), until done or put off. */}
       {role === 'owner' && !book.mergedInto && combinable.length > 0 && !combineLater && (() => {
